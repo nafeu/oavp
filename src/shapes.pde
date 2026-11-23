@@ -1732,91 +1732,406 @@ public class OavpShape {
     radialStarPolygon(x, y, 8, outerR, innerR, rotationDeg);
   }
 
+  public void muqarnasDraw(OavpMuqarnasParams p) {
+    muqarnasBuilder.draw(p);
+  }
+
+  public OavpMuqarnasParams muqarnasParams(
+    float x, float y, float z,
+    float width, float depth, float height,
+    float lowerScale, float upperScale,
+    float concavity, float convexity, float projection,
+    int rings, int sides, String family, int drawMode,
+    color visibleColor, color shadeColor
+  ) {
+    OavpMuqarnasParams p = new OavpMuqarnasParams();
+    p.x = x; p.y = y; p.z = z;
+    p.width = width; p.depth = depth; p.height = height;
+    p.lowerScale = lowerScale;
+    p.upperScale = upperScale;
+    p.concavity = concavity;
+    p.convexity = convexity;
+    p.projection = projection;
+    p.rings = rings;
+    p.sides = sides;
+    p.family = family;
+    p.drawMode = drawMode;
+    p.visibleColor = visibleColor;
+    p.shadeColor = shadeColor;
+    return p;
+  }
+
   public void muqarnasCell(
     float x, float y, float z,
     float size, float height, float inset,
     color visibleColor, color shadeColor
   ) {
-    float half = size / 2;
-    float insetAmt = constrain(inset, 0, 0.85);
-    float inner = half * (1 - insetAmt);
-    float midY = y - height * 0.45;
-    float topY = y - height;
+    OavpMuqarnasParams p = muqarnasBuilder.paramsFromLegacy(
+      x, y, z, size, size, height, inset, 0, 0, "stepped", 0, visibleColor, shadeColor
+    );
+    p.rings = 2;
+    muqarnasBuilder.draw(p);
+  }
 
-    PVector bl = new PVector(x - half, y, z + half);
-    PVector br = new PVector(x + half, y, z + half);
-    PVector fr = new PVector(x + half, y, z - half);
-    PVector fl = new PVector(x - half, y, z - half);
+  public void vertexP(PVector p) {
+    vertex(p.x * SCALE_FACTOR, p.y * SCALE_FACTOR, p.z * SCALE_FACTOR);
+  }
 
-    PVector bl2 = new PVector(x - inner, midY, z + inner);
-    PVector br2 = new PVector(x + inner, midY, z + inner);
-    PVector fr2 = new PVector(x + inner, midY, z - inner);
-    PVector fl2 = new PVector(x - inner, midY, z - inner);
+  public float archProfileY(
+    float px, float cx, float baseY,
+    float halfW, float archHeight, float pointiness, float horseshoe
+  ) {
+    if (halfW < 0.001) return baseY;
+    float u = constrain(abs(px - cx) / halfW, 0, 1);
+    float p = 1.15 + pointiness * 2.8;
+    float rise = archHeight * (1 - pow(1 - u, p));
+    float shoe = horseshoe * archHeight * 0.32 * pow(sin(u * HALF_PI), 1.2);
+    return baseY - rise - shoe;
+  }
 
-    PVector apex = new PVector(x, topY, z);
+  public int archSampleCount(float span) {
+    return constrain(int(span * 0.45), 20, 48);
+  }
 
+  public void muqarnasConcaveCell(
+    float x, float y, float z,
+    float size, float height, float inset, float curvature,
+    int tierCount, int widthSegs,
+    color visibleColor, color shadeColor
+  ) {
+    muqarnasFamilyCell(
+      x, y, z, size, size, height, inset, curvature, 0, 0,
+      max(3, tierCount), 4, "concave", 0, visibleColor, shadeColor
+    );
+  }
+
+  public void muqarnasFamilyCell(
+    float x, float y, float z,
+    float width, float depth, float height, float inset, float concavity, float convexity, float projection,
+    int rings, int sides, String family, int drawMode,
+    color visibleColor, color shadeColor
+  ) {
+    OavpMuqarnasParams p = muqarnasBuilder.paramsFromLegacy(
+      x, y, z, width, depth, height, inset, concavity, projection, family, drawMode, visibleColor, shadeColor
+    );
+    p.convexity = convexity;
+    p.rings = constrain(rings, 2, 5);
+    p.sides = constrain(sides, 3, 8);
+    if (family.equals("hex")) {
+      p.sides = 6;
+      p.family = "hex";
+    }
+    muqarnasBuilder.draw(p);
+  }
+
+  public void muqarnasCorbel(
+    float x, float y, float z,
+    float size, float height, float projection, float curvature,
+    color visibleColor, color shadeColor
+  ) {
+    muqarnasFamilyCell(
+      x, y, z, size, size, height, 0.35, curvature, 0, projection,
+      2, 4, "corbel", 0, visibleColor, shadeColor
+    );
+  }
+
+  public void muqarnasVaultBay(
+    float x, float y, float z,
+    float cellSize, int cellCount, float height, float inset, float curvature,
+    color visibleColor, color shadeColor
+  ) {
+    OavpMuqarnasParams p = muqarnasBuilder.paramsFromLegacy(
+      x, y, z, cellSize, cellSize, height, inset, curvature, 0, "concave", 0, visibleColor, shadeColor
+    );
+    p.rings = 3;
+    muqarnasBuilder.drawVaultBay(p, cellCount);
+  }
+
+  public void squinchCorner(
+    float x, float y, float z,
+    float size, float height, int steps,
+    color visibleColor, color shadeColor
+  ) {
+    steps = constrain(steps, 2, 6);
     pushStyle();
-    fill(visibleColor);
     stroke(shadeColor);
 
-    // Lower tier side faces
+    for (int i = 0; i < steps; i++) {
+      float t0 = (float) i / steps;
+      float t1 = (float) (i + 1) / steps;
+      float y0 = y - height * t0;
+      float y1 = y - height * t1;
+      float s0 = size * (1 - t0 * 0.85);
+      float s1 = size * (1 - t1 * 0.85);
+
+      PVector c0 = new PVector(x, y0, z);
+      PVector ax0 = new PVector(x + s0, y0, z);
+      PVector az0 = new PVector(x, y0, z + s0);
+      PVector c1 = new PVector(x, y1, z);
+      PVector ax1 = new PVector(x + s1, y1, z);
+      PVector az1 = new PVector(x, y1, z + s1);
+      fill(visibleColor);
+      beginShape();
+      vertexP(c0); vertexP(ax0); vertexP(ax1); vertexP(c1);
+      endShape(CLOSE);
+      beginShape();
+      vertexP(c0); vertexP(az0); vertexP(az1); vertexP(c1);
+      endShape(CLOSE);
+
+      fill(shadeColor);
+      int filletSegs = 8;
+      beginShape();
+      vertexP(ax1);
+      for (int fj = 0; fj <= filletSegs; fj++) {
+        float t = (float) fj / filletSegs;
+        float ang = t * HALF_PI;
+        vertexP(new PVector(x + cos(ang) * s1, y1, z + sin(ang) * s1));
+      }
+      vertexP(c1);
+      endShape(CLOSE);
+    }
+
+    float capSize = size * 0.12;
+    float capY = y - height;
+    int capSegs = 10;
+    fill(shadeColor);
     beginShape();
-    vertex(bl.x * SCALE_FACTOR, bl.y * SCALE_FACTOR, bl.z * SCALE_FACTOR);
-    vertex(br.x * SCALE_FACTOR, br.y * SCALE_FACTOR, br.z * SCALE_FACTOR);
-    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
-    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
+    for (int ci = 0; ci <= capSegs; ci++) {
+      float t = (float) ci / capSegs;
+      float ang = t * HALF_PI;
+      vertexP(new PVector(x + cos(ang) * capSize, capY, z + sin(ang) * capSize));
+    }
     endShape(CLOSE);
+
+    popStyle();
+  }
+
+  public void archBlock(
+    float x, float y, float z,
+    float span, float archHeight, float depth,
+    float pointiness, float horseshoe,
+    color visibleColor, color shadeColor
+  ) {
+    float halfW = span / 2;
+    float halfD = depth / 2;
+    pointiness = constrain(pointiness, 0, 1);
+    horseshoe = constrain(horseshoe, 0, 1);
+    int samples = archSampleCount(span);
+
+    pushStyle();
+    stroke(shadeColor);
+
+    fill(visibleColor);
     beginShape();
-    vertex(br.x * SCALE_FACTOR, br.y * SCALE_FACTOR, br.z * SCALE_FACTOR);
-    vertex(fr.x * SCALE_FACTOR, fr.y * SCALE_FACTOR, fr.z * SCALE_FACTOR);
-    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
-    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
-    endShape(CLOSE);
-    beginShape();
-    vertex(fr.x * SCALE_FACTOR, fr.y * SCALE_FACTOR, fr.z * SCALE_FACTOR);
-    vertex(fl.x * SCALE_FACTOR, fl.y * SCALE_FACTOR, fl.z * SCALE_FACTOR);
-    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
-    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
-    endShape(CLOSE);
-    beginShape();
-    vertex(fl.x * SCALE_FACTOR, fl.y * SCALE_FACTOR, fl.z * SCALE_FACTOR);
-    vertex(bl.x * SCALE_FACTOR, bl.y * SCALE_FACTOR, bl.z * SCALE_FACTOR);
-    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
-    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
+    for (int i = 0; i <= samples; i++) {
+      float px = x - halfW + (span * i) / samples;
+      float py = archProfileY(px, x, y, halfW, archHeight, pointiness, horseshoe);
+      vertexP(new PVector(px, py, z + halfD));
+    }
     endShape(CLOSE);
 
     fill(shadeColor);
-
-    // Upper tier to apex
     beginShape();
-    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
-    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
-    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
-    endShape(CLOSE);
-    beginShape();
-    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
-    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
-    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
-    endShape(CLOSE);
-    beginShape();
-    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
-    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
-    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
-    endShape(CLOSE);
-    beginShape();
-    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
-    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
-    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
+    for (int i = 0; i <= samples; i++) {
+      float px = x - halfW + (span * i) / samples;
+      float py = archProfileY(px, x, y, halfW, archHeight, pointiness, horseshoe);
+      vertexP(new PVector(px, py, z - halfD));
+    }
     endShape(CLOSE);
 
     fill(visibleColor);
+    for (int i = 0; i < samples; i++) {
+      float px0 = x - halfW + (span * i) / samples;
+      float px1 = x - halfW + (span * (i + 1)) / samples;
+      float py0 = archProfileY(px0, x, y, halfW, archHeight, pointiness, horseshoe);
+      float py1 = archProfileY(px1, x, y, halfW, archHeight, pointiness, horseshoe);
+      beginShape();
+      vertexP(new PVector(px0, py0, z + halfD));
+      vertexP(new PVector(px1, py1, z + halfD));
+      vertexP(new PVector(px1, py1, z - halfD));
+      vertexP(new PVector(px0, py0, z - halfD));
+      endShape(CLOSE);
+    }
+
+    fill(shadeColor);
     beginShape();
-    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
-    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
-    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
-    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
+    vertexP(new PVector(x - halfW, y, z + halfD));
+    vertexP(new PVector(x - halfW, y, z - halfD));
+    vertexP(new PVector(x + halfW, y, z - halfD));
+    vertexP(new PVector(x + halfW, y, z + halfD));
     endShape(CLOSE);
 
+    popStyle();
+  }
+
+  public void pointedArchBlock(
+    float x, float y, float z,
+    float span, float archHeight, float depth,
+    float pointiness,
+    color visibleColor, color shadeColor
+  ) {
+    archBlock(x, y, z, span, archHeight, depth, pointiness, 0, visibleColor, shadeColor);
+  }
+
+  public void horseshoeArchBlock(
+    float x, float y, float z,
+    float span, float archHeight, float depth,
+    float horseshoe,
+    color visibleColor, color shadeColor
+  ) {
+    horseshoe = constrain(horseshoe, 0, 1);
+    float pointiness = 0.25 + horseshoe * 0.35;
+    archBlock(x, y, z, span, archHeight, depth, pointiness, horseshoe, visibleColor, shadeColor);
+  }
+
+  public void domeDrumBlock(
+    float x, float y, float z,
+    float width, float height, float depth,
+    float taper,
+    color visibleColor, color shadeColor
+  ) {
+    float halfW = width / 2;
+    float halfD = depth / 2;
+    taper = constrain(taper, 0, 0.45);
+    float topW = halfW * (1 - taper);
+    float topD = halfD * (1 - taper);
+    float midY = y - height * 0.55;
+    float topY = y - height;
+
+    PVector b0 = new PVector(x - halfW, y, z - halfD);
+    PVector b1 = new PVector(x + halfW, y, z - halfD);
+    PVector b2 = new PVector(x + halfW, y, z + halfD);
+    PVector b3 = new PVector(x - halfW, y, z + halfD);
+
+    PVector m0 = new PVector(x - halfW * (1 - taper * 0.35), midY, z - halfD * (1 - taper * 0.35));
+    PVector m1 = new PVector(x + halfW * (1 - taper * 0.35), midY, z - halfD * (1 - taper * 0.35));
+    PVector m2 = new PVector(x + halfW * (1 - taper * 0.35), midY, z + halfD * (1 - taper * 0.35));
+    PVector m3 = new PVector(x - halfW * (1 - taper * 0.35), midY, z + halfD * (1 - taper * 0.35));
+
+    PVector t0 = new PVector(x - topW, topY, z - topD);
+    PVector t1 = new PVector(x + topW, topY, z - topD);
+    PVector t2 = new PVector(x + topW, topY, z + topD);
+    PVector t3 = new PVector(x - topW, topY, z + topD);
+
+    pushStyle();
+    stroke(shadeColor);
+
+    fill(visibleColor);
+    beginShape(); vertexP(b3); vertexP(b2); vertexP(m2); vertexP(m3); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(b0); vertexP(b1); vertexP(m1); vertexP(m0); endShape(CLOSE);
+    fill(visibleColor);
+    beginShape(); vertexP(b0); vertexP(b3); vertexP(m3); vertexP(m0); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(b1); vertexP(b2); vertexP(m2); vertexP(m1); endShape(CLOSE);
+
+    fill(visibleColor);
+    beginShape(); vertexP(m3); vertexP(m2); vertexP(t2); vertexP(t3); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(m0); vertexP(m1); vertexP(t1); vertexP(t0); endShape(CLOSE);
+    fill(visibleColor);
+    beginShape(); vertexP(m0); vertexP(m3); vertexP(t3); vertexP(t0); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(m1); vertexP(m2); vertexP(t2); vertexP(t1); endShape(CLOSE);
+
+    fill(visibleColor);
+    beginShape(); vertexP(t0); vertexP(t1); vertexP(t2); vertexP(t3); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(b0); vertexP(b1); vertexP(b2); vertexP(b3); endShape(CLOSE);
+
+    popStyle();
+  }
+
+  public void minaretTierBlock(
+    float x, float y, float z,
+    float baseWidth, float topWidth, float height, float depth,
+    color visibleColor, color shadeColor
+  ) {
+    float baseHalf = baseWidth / 2;
+    float topHalf = topWidth / 2;
+    float halfD = depth / 2;
+    float lipY = y - height * 0.88;
+    float topY = y - height;
+
+    PVector b0 = new PVector(x - baseHalf, y, z - halfD);
+    PVector b1 = new PVector(x + baseHalf, y, z - halfD);
+    PVector b2 = new PVector(x + baseHalf, y, z + halfD);
+    PVector b3 = new PVector(x - baseHalf, y, z + halfD);
+
+    float lipHalf = topHalf * 1.14;
+    PVector l0 = new PVector(x - lipHalf, lipY, z - halfD * 1.06);
+    PVector l1 = new PVector(x + lipHalf, lipY, z - halfD * 1.06);
+    PVector l2 = new PVector(x + lipHalf, lipY, z + halfD * 1.06);
+    PVector l3 = new PVector(x - lipHalf, lipY, z + halfD * 1.06);
+
+    PVector t0 = new PVector(x - topHalf, topY, z - halfD);
+    PVector t1 = new PVector(x + topHalf, topY, z - halfD);
+    PVector t2 = new PVector(x + topHalf, topY, z + halfD);
+    PVector t3 = new PVector(x - topHalf, topY, z + halfD);
+
+    pushStyle();
+    stroke(shadeColor);
+    fill(visibleColor);
+    beginShape(); vertexP(b3); vertexP(b2); vertexP(l2); vertexP(l3); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(b0); vertexP(b1); vertexP(l1); vertexP(l0); endShape(CLOSE);
+    fill(visibleColor);
+    beginShape(); vertexP(b0); vertexP(b3); vertexP(l3); vertexP(l0); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(b1); vertexP(b2); vertexP(l2); vertexP(l1); endShape(CLOSE);
+
+    fill(visibleColor);
+    beginShape(); vertexP(l0); vertexP(l1); vertexP(t1); vertexP(t0); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(l3); vertexP(l2); vertexP(t2); vertexP(t3); endShape(CLOSE);
+    fill(visibleColor);
+    beginShape(); vertexP(l0); vertexP(l3); vertexP(t3); vertexP(t0); endShape(CLOSE);
+    fill(shadeColor);
+    beginShape(); vertexP(l1); vertexP(l2); vertexP(t2); vertexP(t1); endShape(CLOSE);
+
+    fill(visibleColor);
+    beginShape(); vertexP(t0); vertexP(t1); vertexP(t2); vertexP(t3); endShape(CLOSE);
+
+    popStyle();
+  }
+
+  public void mihrabNicheBlock(
+    float x, float y, float z,
+    float width, float height, float depth, float archFactor, float curvature,
+    color visibleColor, color shadeColor
+  ) {
+    float halfW = width / 2;
+    float halfD = depth / 2;
+    float shellInset = width * 0.22;
+
+    float baseY = y - height * 0.15;
+    float archH = height * 0.62;
+    float archW = width * 0.72;
+    float archDepth = depth * 0.35;
+    float nicheHalfW = archW / 2;
+
+    flatbox2(x, baseY, z, width, height * 0.3, depth, visibleColor, shadeColor);
+    archBlock(x, baseY, z, archW, archH, archDepth, archFactor, 0, shadeColor, visibleColor);
+
+    muqarnasFamilyCell(
+      x, y - height * 0.42, z + halfD * 0.12,
+      width * 0.52, depth * 0.45, height * 0.38, 0.38, curvature, 0, 0,
+      3, 4, "niche", 0, visibleColor, shadeColor
+    );
+
+    int nicheSamples = archSampleCount(archW);
+    pushStyle();
+    stroke(shadeColor);
+    fill(shadeColor);
+    beginShape();
+    vertexP(new PVector(x - halfW, y, z - halfD));
+    for (int i = 0; i <= nicheSamples; i++) {
+      float px = x - nicheHalfW + (archW * i) / nicheSamples;
+      float py = archProfileY(px, x, baseY, nicheHalfW, archH * 0.92, archFactor, 0);
+      vertexP(new PVector(px, py, z - halfD + shellInset));
+    }
+    vertexP(new PVector(x + halfW, y, z - halfD));
+    endShape(CLOSE);
     popStyle();
   }
 

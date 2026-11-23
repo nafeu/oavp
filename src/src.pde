@@ -41,6 +41,7 @@ OavpAnalysis analysis;
 OavpVisualizer visualizers;
 OavpEmitter emitters;
 OavpShape shapes;
+OavpMuqarnasBuilder muqarnasBuilder;
 OavpText text;
 OavpPalette palette;
 OavpEntityManager entities;
@@ -264,6 +265,7 @@ void loadApplication() {
   visualizers = new OavpVisualizer(analysis, entityPosition, entities);
   emitters = new OavpEmitter(analysis, entities);
   shapes = new OavpShape();
+  muqarnasBuilder = new OavpMuqarnasBuilder();
 
   // Autoload Files
   File[] files = new File(dataPath("")).listFiles();

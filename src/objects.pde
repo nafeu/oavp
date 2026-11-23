@@ -28,7 +28,8 @@ String[] OBJECT_LIST = {
   "ArabesqueTile",
   "RadialStar",
   "GirihTile",
-  "Tessellation"
+  "Tessellation",
+  "Islamic3D"
   // "Image",
   // "Lyrics",
 };
@@ -74,6 +75,7 @@ public OavpObject createObject(String className) {
     case "RadialStar": object = new OavpObjRadialStar(); break;
     case "GirihTile": object = new OavpObjGirihTile(); break;
     case "Tessellation": object = new OavpObjTessellation(); break;
+    case "Islamic3D": object = new OavpObjIslamic3D(); break;
     default: object = new OavpObject();
   }
 
@@ -1179,43 +1181,85 @@ public class OavpObjEightPointedStar extends OavpObject {
 public class OavpObjMuqarnasCell extends OavpObject {
   public void setup() {
     variable
-      .params("inset", "height-scale", "depth-offset")
-      .variations("single", "cluster")
+      .params(
+        "upper-scale",
+        "concavity",
+        "height-scale",
+        "projection",
+        "wireframe-mix"
+      )
+      .variations(
+        "stepped",
+        "niche",
+        "concave",
+        "convex",
+        "projecting",
+        "transitional",
+        "hex",
+        "wireframe",
+        "vault-bay",
+        "cluster"
+      )
       .set("s", 80)
       .set("h", 60)
+      .set("l", 80)
       .set("paramA", 350)
-      .set("paramB", 500)
+      .set("paramB", 280)
+      .set("paramC", 500)
+      .set("paramD", 0)
       .set("strokeColor", palette.flat.white)
       .set("fillColor", palette.flat.black);
   }
 
   public void draw(int iteration) {
-    float size = variable.val("s", iteration);
-    float height = variable.val("h", iteration) * constrain(variable.val("paramB", iteration), 0, 500) / 500;
+    float width = variable.val("s", iteration);
+    float depth = variable.val("l", iteration) > 0 ? variable.val("l", iteration) : width;
+    float height = variable.val("h", iteration) * constrain(variable.val("paramC", iteration), 0, 500) / 500;
     float inset = constrain(variable.val("paramA", iteration), 0, 500) / 500;
-    float zOffset = map(variable.val("paramC", iteration), -500, 500, -size, size);
+    float concavity = constrain(variable.val("paramB", iteration), 0, 500) / 500;
+    float projection = constrain(variable.val("paramD", iteration), 0, 500) / 500;
+    int vaultCells = max(1, int(map(constrain(variable.val("paramD", iteration), 0, 500), 0, 500, 2, 9)));
+    int rings = max(2, int(map(concavity, 0, 1, 2, 4)));
+    int drawMode = variable.val("paramE", iteration) > 150 ? 2 : (variable.ofVariation("wireframe") ? 1 : 0);
+    float zOffset = map(variable.val("paramE", iteration), -500, 500, -width, width);
+    color visible = variable.fillColor();
+    color shade = variable.strokeColor();
 
     visualizers
       .create()
       .center().middle()
       .use(variable, iteration);
 
-    if (variable.ofVariation("cluster")) {
-      float half = size * 0.55;
-      pushMatrix();
-      translate(0, 0, zOffset * SCALE_FACTOR);
-      shapes.muqarnasCell(-half, 0, -half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
-      shapes.muqarnasCell(half, 0, -half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
-      shapes.muqarnasCell(-half, 0, half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
-      shapes.muqarnasCell(half, 0, half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
-      popMatrix();
+    pushMatrix();
+    translate(0, 0, zOffset * SCALE_FACTOR);
+
+    String family = "stepped";
+    float convexity = 0;
+    if (variable.ofVariation("niche")) family = "niche";
+    else if (variable.ofVariation("concave")) family = "concave";
+    else if (variable.ofVariation("convex")) { family = "convex"; convexity = concavity; concavity = 0; }
+    else if (variable.ofVariation("projecting") || variable.ofVariation("corbel")) family = "corbel";
+    else if (variable.ofVariation("transitional")) family = "transitional";
+    else if (variable.ofVariation("hex")) family = "hex";
+
+    if (variable.ofVariation("vault-bay")) {
+      visualizers.draw.basicMuqarnasVaultBay(width, vaultCells, height, inset, concavity, visible, shade);
+    } else if (variable.ofVariation("cluster")) {
+      int sides = family.equals("hex") ? 6 : 4;
+      String clusterFamily = family.equals("hex") ? "hex" : family;
+      OavpMuqarnasParams p = shapes.muqarnasParams(
+        0, 0, 0, width, depth, height, 1, 1 - inset, concavity, convexity, projection,
+        rings, sides, clusterFamily, drawMode, visible, shade
+      );
+      muqarnasBuilder.drawCluster2x2(p, width * 0.02);
     } else {
-      pushMatrix();
-      translate(0, 0, zOffset * SCALE_FACTOR);
-      visualizers.draw.basicMuqarnasCell(size, height, inset, variable.fillColor(), variable.strokeColor());
-      popMatrix();
+      shapes.muqarnasFamilyCell(
+        0, 0, 0, width, depth, height, inset, concavity, convexity, projection,
+        rings, 4, family, drawMode, visible, shade
+      );
     }
 
+    popMatrix();
     visualizers.done();
   }
 }
@@ -1369,5 +1413,82 @@ public class OavpObjTessellation extends OavpObject {
       .use(variable, iteration)
       .draw.basicIslamicTessellation(unitSize, cols, rows, gap, patternType, innerDetail, rotation)
       .done();
+  }
+}
+
+public class OavpObjIslamic3D extends OavpObject {
+  public void setup() {
+    variable
+      .params(
+        "arch-pointiness",
+        "taper",
+        "squinch-steps",
+        "horseshoe",
+        "corner-bias"
+      )
+      .variations(
+        "pointed-arch",
+        "horseshoe-arch",
+        "squinch",
+        "dome-drum",
+        "minaret-tier",
+        "mihrab-niche",
+        "squinch-quad"
+      )
+      .set("w", 100)
+      .set("h", 120)
+      .set("l", 40)
+      .set("s", 80)
+      .set("paramA", 350)
+      .set("paramB", 280)
+      .set("paramC", 300)
+      .set("strokeColor", palette.flat.white)
+      .set("fillColor", palette.flat.black);
+  }
+
+  public void draw(int iteration) {
+    float w = variable.val("w", iteration);
+    float h = variable.val("h", iteration);
+    float l = variable.val("l", iteration);
+    float size = variable.val("s", iteration);
+    float pointiness = constrain(variable.val("paramA", iteration), 0, 500) / 500;
+    float taper = constrain(variable.val("paramB", iteration), 0, 500) / 500;
+    int squinchSteps = max(2, int(map(constrain(variable.val("paramC", iteration), 0, 500), 0, 500, 2, 6)));
+    float horseshoe = constrain(variable.val("paramD", iteration), 0, 500) / 500;
+    float cornerBias = map(variable.val("paramE", iteration), -500, 500, -size * 0.4, size * 0.4);
+    color visible = variable.fillColor();
+    color shade = variable.strokeColor();
+
+    visualizers
+      .create()
+      .center().middle()
+      .use(variable, iteration);
+
+    if (variable.ofVariation("horseshoe-arch")) {
+      visualizers.draw.basicHorseshoeArchBlock(w, h, l, horseshoe, visible, shade);
+    } else if (variable.ofVariation("squinch")) {
+      pushMatrix();
+      translate(cornerBias * SCALE_FACTOR, 0, cornerBias * SCALE_FACTOR);
+      visualizers.draw.basicSquinchCorner(size, h, squinchSteps, visible, shade);
+      popMatrix();
+    } else if (variable.ofVariation("squinch-quad")) {
+      float off = size * 0.42 + cornerBias * 0.25;
+      shapes.squinchCorner(-off, 0, -off, size, h, squinchSteps, visible, shade);
+      shapes.squinchCorner(off, 0, -off, size, h, squinchSteps, visible, shade);
+      shapes.squinchCorner(-off, 0, off, size, h, squinchSteps, visible, shade);
+      shapes.squinchCorner(off, 0, off, size, h, squinchSteps, visible, shade);
+      shapes.domeDrumBlock(0, 0, 0, w * 0.9, h * 0.35, l * 0.9, taper * 0.6, visible, shade);
+    } else if (variable.ofVariation("dome-drum")) {
+      visualizers.draw.basicDomeDrumBlock(w, h, l, taper, visible, shade);
+    } else if (variable.ofVariation("minaret-tier")) {
+      float topW = w * (0.55 + taper * 0.25);
+      visualizers.draw.basicMinaretTierBlock(w, topW, h, l, visible, shade);
+    } else if (variable.ofVariation("mihrab-niche")) {
+      visualizers.draw.basicMihrabNicheBlock(w, h, l, pointiness, taper, visible, shade);
+    } else {
+      visualizers.draw.basicPointedArchBlock(w, h, l, pointiness, visible, shade);
+    }
+
+    visualizers.done();
   }
 }

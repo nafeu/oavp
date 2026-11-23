@@ -970,6 +970,70 @@ class OavpVisualizer {
       return OavpVisualizer.this;
     }
 
+    public OavpVisualizer basicMuqarnasConcaveCell(
+      float size, float height, float inset, float curvature, int tiers, int segs,
+      color visibleColor, color shadeColor
+    ) {
+      shapes.muqarnasConcaveCell(0, 0, 0, size, height, inset, curvature, tiers, segs, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicMuqarnasCorbel(
+      float size, float height, float projection, float curvature, color visibleColor, color shadeColor
+    ) {
+      shapes.muqarnasCorbel(0, 0, 0, size, height, projection, curvature, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicMuqarnasVaultBay(
+      float cellSize, int cellCount, float height, float inset, float curvature, color visibleColor, color shadeColor
+    ) {
+      shapes.muqarnasVaultBay(0, 0, 0, cellSize, cellCount, height, inset, curvature, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicSquinchCorner(
+      float size, float height, int steps, color visibleColor, color shadeColor
+    ) {
+      shapes.squinchCorner(-size * 0.35, 0, -size * 0.35, size, height, steps, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicPointedArchBlock(
+      float span, float archHeight, float depth, float pointiness, color visibleColor, color shadeColor
+    ) {
+      shapes.pointedArchBlock(0, 0, 0, span, archHeight, depth, pointiness, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicHorseshoeArchBlock(
+      float span, float archHeight, float depth, float horseshoe, color visibleColor, color shadeColor
+    ) {
+      shapes.horseshoeArchBlock(0, 0, 0, span, archHeight, depth, horseshoe, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicDomeDrumBlock(
+      float w, float h, float l, float taper, color visibleColor, color shadeColor
+    ) {
+      shapes.domeDrumBlock(0, 0, 0, w, h, l, taper, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicMinaretTierBlock(
+      float baseW, float topW, float h, float depth, color visibleColor, color shadeColor
+    ) {
+      shapes.minaretTierBlock(0, 0, 0, baseW, topW, h, depth, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicMihrabNicheBlock(
+      float w, float h, float l, float archFactor, float curvature, color visibleColor, color shadeColor
+    ) {
+      shapes.mihrabNicheBlock(0, 0, 0, w, h, l, archFactor, curvature, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
     public OavpVisualizer basicArabesqueTile(float size, float complexity, float rotationDeg) {
       shapes.arabesqueTile(0, 0, size, complexity, rotationDeg);
       return OavpVisualizer.this;
