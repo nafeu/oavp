@@ -241,6 +241,30 @@ public class OavpShape {
     endShape();
   }
 
+  public void cloud(float x, float y, float w, float h, float scale, float displacement, float[] terrain, float position) {
+    float distance = w / terrain.length;
+
+    // Calculate terrain points (same as hill method)
+    float[] terrainX = new float[terrain.length];
+    float[] terrainY = new float[terrain.length];
+    for (int i = 0; i < terrain.length; i++) {
+      terrainX[i] = (1 + i - floorPosDiff(position)) * distance * SCALE_FACTOR;
+      terrainY[i] = (terrain[i] * scale + displacement) * SCALE_FACTOR;
+    }
+
+    beginShape();
+
+    // Draw the top terrain line (noise function)
+    for (int i = 0; i < terrain.length; i++) {
+      vertex(terrainX[i], terrainY[i]);
+    }
+
+    // Connect the last point back to the first point with a straight line
+    vertex(terrainX[0], terrainY[0]);
+
+    endShape(CLOSE);
+  }
+
   public void trees(float x, float y, float w, float h, float scale, float displacement, float[][] values, float position) {
     float distance = w / values[0].length;
     for (int i = 0; i < values[0].length; i++) {

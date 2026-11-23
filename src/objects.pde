@@ -959,7 +959,8 @@ public class OavpObjTerrain extends OavpObject {
   public void setup() {
     variable
       .variations(
-        "trees"
+        "trees",
+        "cloud"
       )
       .params(
         "displacement",
@@ -994,6 +995,8 @@ public class OavpObjTerrain extends OavpObject {
 
     if (variable.ofVariation("trees")) {
       visualizers.draw.terrainTrees(scale, displacement, window, phaseShift, position);
+    } else if (variable.ofVariation("cloud")) {
+      visualizers.draw.terrainCloud(scale, displacement, window, phaseShift, position);
     } else {
       visualizers.draw.terrainHills(scale, displacement, window, phaseShift, position);
     }
