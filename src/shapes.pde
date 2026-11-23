@@ -1706,4 +1706,268 @@ public class OavpShape {
   public void cloud(float x, float y, float cloudWidth, float cloudHeight) {
     // PVector o = new PVector(x, y, 0);
   }
+
+  public void radialStarPolygon(
+    float x, float y,
+    int points,
+    float outerRadius,
+    float innerRadius,
+    float rotationDeg
+  ) {
+    if (points < 3) points = 3;
+    beginShape();
+    float step = PI / points;
+    float rot = radians(rotationDeg - 90);
+    for (int i = 0; i < points * 2; i++) {
+      float angle = rot + step * i;
+      float r = (i % 2 == 0) ? outerRadius : innerRadius;
+      vertex((x + cos(angle) * r) * SCALE_FACTOR, (y + sin(angle) * r) * SCALE_FACTOR);
+    }
+    endShape(CLOSE);
+  }
+
+  public void eightPointedStar(float x, float y, float size, float innerRatio, float rotationDeg) {
+    float outerR = size / 2;
+    float innerR = outerR * constrain(innerRatio, 0.1, 0.95);
+    radialStarPolygon(x, y, 8, outerR, innerR, rotationDeg);
+  }
+
+  public void muqarnasCell(
+    float x, float y, float z,
+    float size, float height, float inset,
+    color visibleColor, color shadeColor
+  ) {
+    float half = size / 2;
+    float insetAmt = constrain(inset, 0, 0.85);
+    float inner = half * (1 - insetAmt);
+    float midY = y - height * 0.45;
+    float topY = y - height;
+
+    PVector bl = new PVector(x - half, y, z + half);
+    PVector br = new PVector(x + half, y, z + half);
+    PVector fr = new PVector(x + half, y, z - half);
+    PVector fl = new PVector(x - half, y, z - half);
+
+    PVector bl2 = new PVector(x - inner, midY, z + inner);
+    PVector br2 = new PVector(x + inner, midY, z + inner);
+    PVector fr2 = new PVector(x + inner, midY, z - inner);
+    PVector fl2 = new PVector(x - inner, midY, z - inner);
+
+    PVector apex = new PVector(x, topY, z);
+
+    pushStyle();
+    fill(visibleColor);
+    stroke(shadeColor);
+
+    // Lower tier side faces
+    beginShape();
+    vertex(bl.x * SCALE_FACTOR, bl.y * SCALE_FACTOR, bl.z * SCALE_FACTOR);
+    vertex(br.x * SCALE_FACTOR, br.y * SCALE_FACTOR, br.z * SCALE_FACTOR);
+    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
+    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
+    endShape(CLOSE);
+    beginShape();
+    vertex(br.x * SCALE_FACTOR, br.y * SCALE_FACTOR, br.z * SCALE_FACTOR);
+    vertex(fr.x * SCALE_FACTOR, fr.y * SCALE_FACTOR, fr.z * SCALE_FACTOR);
+    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
+    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
+    endShape(CLOSE);
+    beginShape();
+    vertex(fr.x * SCALE_FACTOR, fr.y * SCALE_FACTOR, fr.z * SCALE_FACTOR);
+    vertex(fl.x * SCALE_FACTOR, fl.y * SCALE_FACTOR, fl.z * SCALE_FACTOR);
+    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
+    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
+    endShape(CLOSE);
+    beginShape();
+    vertex(fl.x * SCALE_FACTOR, fl.y * SCALE_FACTOR, fl.z * SCALE_FACTOR);
+    vertex(bl.x * SCALE_FACTOR, bl.y * SCALE_FACTOR, bl.z * SCALE_FACTOR);
+    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
+    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
+    endShape(CLOSE);
+
+    fill(shadeColor);
+
+    // Upper tier to apex
+    beginShape();
+    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
+    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
+    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
+    endShape(CLOSE);
+    beginShape();
+    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
+    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
+    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
+    endShape(CLOSE);
+    beginShape();
+    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
+    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
+    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
+    endShape(CLOSE);
+    beginShape();
+    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
+    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
+    vertex(apex.x * SCALE_FACTOR, apex.y * SCALE_FACTOR, apex.z * SCALE_FACTOR);
+    endShape(CLOSE);
+
+    fill(visibleColor);
+    beginShape();
+    vertex(bl2.x * SCALE_FACTOR, bl2.y * SCALE_FACTOR, bl2.z * SCALE_FACTOR);
+    vertex(br2.x * SCALE_FACTOR, br2.y * SCALE_FACTOR, br2.z * SCALE_FACTOR);
+    vertex(fr2.x * SCALE_FACTOR, fr2.y * SCALE_FACTOR, fr2.z * SCALE_FACTOR);
+    vertex(fl2.x * SCALE_FACTOR, fl2.y * SCALE_FACTOR, fl2.z * SCALE_FACTOR);
+    endShape(CLOSE);
+
+    popStyle();
+  }
+
+  public void arabesqueTile(float x, float y, float size, float complexity, float rotationDeg) {
+    float hs = size / 2;
+    float k = map(constrain(complexity, 0, 500), 0, 500, 0.25, 0.85);
+    pushMatrix();
+    translate(x * SCALE_FACTOR, y * SCALE_FACTOR);
+    rotate(radians(rotationDeg));
+
+    rectMode(CENTER);
+    noFill();
+    rect(0, 0, size * SCALE_FACTOR, size * SCALE_FACTOR);
+
+    for (int i = 0; i < 4; i++) {
+      pushMatrix();
+      rotate(HALF_PI * i);
+      float cx = hs * k * SCALE_FACTOR;
+      float cy = 0;
+      float r = hs * k * SCALE_FACTOR;
+      arc(cx, cy, r * 2, r * 2, PI * 0.5, PI * 1.5);
+      popMatrix();
+    }
+
+    float inner = hs * (1 - k * 0.5);
+    beginShape();
+    float outerR = inner;
+    float innerR = inner * k;
+    float step = PI / 8;
+    for (int i = 0; i < 16; i++) {
+      float angle = -HALF_PI + step * i;
+      float r = (i % 2 == 0) ? outerR : innerR;
+      vertex(cos(angle) * r * SCALE_FACTOR, sin(angle) * r * SCALE_FACTOR);
+    }
+    endShape(CLOSE);
+
+    popMatrix();
+    rectMode(CORNER);
+  }
+
+  public void girihBowtie(float x, float y, float size, float rotationDeg) {
+    float w = size / 2;
+    float h = size / 4;
+    pushMatrix();
+    translate(x * SCALE_FACTOR, y * SCALE_FACTOR);
+    rotate(radians(rotationDeg));
+    beginShape();
+    vertex(0, -h * SCALE_FACTOR);
+    vertex(w * SCALE_FACTOR, 0);
+    vertex(0, h * SCALE_FACTOR);
+    vertex(-w * SCALE_FACTOR, 0);
+    endShape(CLOSE);
+    popMatrix();
+  }
+
+  public void girihPentagon(float x, float y, float size, float rotationDeg) {
+    pushMatrix();
+    translate(x * SCALE_FACTOR, y * SCALE_FACTOR);
+    rotate(radians(rotationDeg));
+    float r = size / 2;
+    beginShape();
+    for (int i = 0; i < 5; i++) {
+      float angle = -HALF_PI + TWO_PI * i / 5;
+      vertex(cos(angle) * r * SCALE_FACTOR, sin(angle) * r * SCALE_FACTOR);
+    }
+    endShape(CLOSE);
+    popMatrix();
+  }
+
+  public void girihHexagon(float x, float y, float size, float rotationDeg) {
+    pushMatrix();
+    translate(x * SCALE_FACTOR, y * SCALE_FACTOR);
+    rotate(radians(rotationDeg));
+    float r = size / 2;
+    beginShape();
+    for (int i = 0; i < 6; i++) {
+      float angle = -HALF_PI + TWO_PI * i / 6;
+      vertex(cos(angle) * r * SCALE_FACTOR, sin(angle) * r * SCALE_FACTOR);
+    }
+    endShape(CLOSE);
+    popMatrix();
+  }
+
+  public void girihDecagon(float x, float y, float size, float rotationDeg) {
+    pushMatrix();
+    translate(x * SCALE_FACTOR, y * SCALE_FACTOR);
+    rotate(radians(rotationDeg));
+    float r = size / 2;
+    beginShape();
+    for (int i = 0; i < 10; i++) {
+      float angle = -HALF_PI + TWO_PI * i / 10;
+      vertex(cos(angle) * r * SCALE_FACTOR, sin(angle) * r * SCALE_FACTOR);
+    }
+    endShape(CLOSE);
+    popMatrix();
+  }
+
+  public void girihRhombus(float x, float y, float size, float rotationDeg, float elongation) {
+    float w = size / 2;
+    float h = w * map(constrain(elongation, 0, 500), 0, 500, 0.5, 1.8);
+    pushMatrix();
+    translate(x * SCALE_FACTOR, y * SCALE_FACTOR);
+    rotate(radians(rotationDeg));
+    beginShape();
+    vertex(0, -h * SCALE_FACTOR);
+    vertex(w * SCALE_FACTOR, 0);
+    vertex(0, h * SCALE_FACTOR);
+    vertex(-w * SCALE_FACTOR, 0);
+    endShape(CLOSE);
+    popMatrix();
+  }
+
+  public int radialStarPointCount(float selector) {
+    int[] options = { 6, 8, 10, 12, 16, 20 };
+    int idx = constrain(int(map(selector, 0, 500, 0, options.length - 0.001)), 0, options.length - 1);
+    return options[idx];
+  }
+
+  public void islamicTessellation(
+    float originX, float originY,
+    float unitSize, int cols, int rows,
+    float gap, int patternType,
+    float innerRatio, float rotationDeg
+  ) {
+    float pitch = unitSize + gap;
+    float totalW = cols * pitch - gap;
+    float totalH = rows * pitch - gap;
+    float startX = originX - totalW / 2 + unitSize / 2;
+    float startY = originY - totalH / 2 + unitSize / 2;
+
+    for (int row = 0; row < rows; row++) {
+      for (int col = 0; col < cols; col++) {
+        float cx = startX + col * pitch;
+        float cy = startY + row * pitch;
+        if (patternType == 0) {
+          eightPointedStar(cx, cy, unitSize, innerRatio, rotationDeg);
+        } else if (patternType == 1) {
+          arabesqueTile(cx, cy, unitSize, innerRatio * 500, rotationDeg);
+        } else if (patternType == 2) {
+          girihBowtie(cx, cy, unitSize, rotationDeg);
+        } else if (patternType == 3) {
+          int pts = radialStarPointCount(innerRatio * 500);
+          float outerR = unitSize / 2;
+          float innerR = outerR * 0.45;
+          radialStarPolygon(cx, cy, pts, outerR, innerR, rotationDeg);
+        } else if (patternType == 4) {
+          girihHexagon(cx, cy, unitSize, rotationDeg);
+        } else {
+          girihDecagon(cx, cy, unitSize, rotationDeg);
+        }
+      }
+    }
+  }
 }

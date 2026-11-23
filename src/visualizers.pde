@@ -960,6 +960,63 @@ class OavpVisualizer {
       return OavpVisualizer.this;
     }
 
+    public OavpVisualizer basicEightPointedStar(float size, float innerRatio, float rotationDeg) {
+      shapes.eightPointedStar(0, 0, size, innerRatio, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicMuqarnasCell(float size, float height, float inset, color visibleColor, color shadeColor) {
+      shapes.muqarnasCell(0, 0, 0, size, height, inset, visibleColor, shadeColor);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicArabesqueTile(float size, float complexity, float rotationDeg) {
+      shapes.arabesqueTile(0, 0, size, complexity, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicRadialStar(float size, float pointSelector, float innerRatio, float rotationDeg) {
+      int points = shapes.radialStarPointCount(pointSelector);
+      float outerR = size / 2;
+      float innerR = outerR * constrain(map(innerRatio, 0, 500, 0.15, 0.9), 0.1, 0.95);
+      shapes.radialStarPolygon(0, 0, points, outerR, innerR, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicGirihBowtie(float size, float rotationDeg) {
+      shapes.girihBowtie(0, 0, size, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicGirihPentagon(float size, float rotationDeg) {
+      shapes.girihPentagon(0, 0, size, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicGirihHexagon(float size, float rotationDeg) {
+      shapes.girihHexagon(0, 0, size, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicGirihDecagon(float size, float rotationDeg) {
+      shapes.girihDecagon(0, 0, size, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicGirihRhombus(float size, float rotationDeg, float elongation) {
+      shapes.girihRhombus(0, 0, size, rotationDeg, elongation);
+      return OavpVisualizer.this;
+    }
+
+    public OavpVisualizer basicIslamicTessellation(
+      float unitSize, int cols, int rows,
+      float gap, int patternType,
+      float innerRatio, float rotationDeg
+    ) {
+      shapes.islamicTessellation(0, 0, unitSize, cols, rows, gap, patternType, innerRatio, rotationDeg);
+      return OavpVisualizer.this;
+    }
+
     /**
      * Draw a mesh generated with an interval of incoming spectrum values
      * @param scale the scale of the mesh

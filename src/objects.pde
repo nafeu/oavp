@@ -22,7 +22,13 @@ String[] OBJECT_LIST = {
   "Triangle",
   "Vegetation",
   "Waveform",
-  "ZRectangles"
+  "ZRectangles",
+  "MuqarnasCell",
+  "EightPointedStar",
+  "ArabesqueTile",
+  "RadialStar",
+  "GirihTile",
+  "Tessellation"
   // "Image",
   // "Lyrics",
 };
@@ -62,6 +68,12 @@ public OavpObject createObject(String className) {
     case "Vegetation": object = new OavpObjVegetation(); break;
     case "Waveform": object = new OavpObjWaveform(); break;
     case "ZRectangles": object = new OavpObjZRectangles(); break;
+    case "MuqarnasCell": object = new OavpObjMuqarnasCell(); break;
+    case "EightPointedStar": object = new OavpObjEightPointedStar(); break;
+    case "ArabesqueTile": object = new OavpObjArabesqueTile(); break;
+    case "RadialStar": object = new OavpObjRadialStar(); break;
+    case "GirihTile": object = new OavpObjGirihTile(); break;
+    case "Tessellation": object = new OavpObjTessellation(); break;
     default: object = new OavpObject();
   }
 
@@ -1133,5 +1145,229 @@ public class OavpObjVegetation extends OavpObject {
     else                                 { visualizers.draw.basicVegetationA1(size, treeHeight, uniqueness); }
 
     visualizers.done();
+  }
+}
+
+public class OavpObjEightPointedStar extends OavpObject {
+  public void setup() {
+    variable
+      .params("inner-ratio", "rotation")
+      .variations("outline", "dense")
+      .set("s", 100)
+      .set("paramA", 380)
+      .set("paramB", 0)
+      .set("strokeColor", palette.flat.white);
+  }
+
+  public void draw(int iteration) {
+    float size = variable.val("s", iteration);
+    float innerRatio = constrain(variable.val("paramA", iteration), 0, 500) / 500;
+    if (variable.ofVariation("dense")) {
+      innerRatio = constrain(innerRatio + 0.12, 0.1, 0.95);
+    }
+    float rotation = variable.val("paramB", iteration);
+
+    visualizers
+      .create()
+      .center().middle()
+      .use(variable, iteration)
+      .draw.basicEightPointedStar(size, innerRatio, rotation)
+      .done();
+  }
+}
+
+public class OavpObjMuqarnasCell extends OavpObject {
+  public void setup() {
+    variable
+      .params("inset", "height-scale", "depth-offset")
+      .variations("single", "cluster")
+      .set("s", 80)
+      .set("h", 60)
+      .set("paramA", 350)
+      .set("paramB", 500)
+      .set("strokeColor", palette.flat.white)
+      .set("fillColor", palette.flat.black);
+  }
+
+  public void draw(int iteration) {
+    float size = variable.val("s", iteration);
+    float height = variable.val("h", iteration) * constrain(variable.val("paramB", iteration), 0, 500) / 500;
+    float inset = constrain(variable.val("paramA", iteration), 0, 500) / 500;
+    float zOffset = map(variable.val("paramC", iteration), -500, 500, -size, size);
+
+    visualizers
+      .create()
+      .center().middle()
+      .use(variable, iteration);
+
+    if (variable.ofVariation("cluster")) {
+      float half = size * 0.55;
+      pushMatrix();
+      translate(0, 0, zOffset * SCALE_FACTOR);
+      shapes.muqarnasCell(-half, 0, -half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
+      shapes.muqarnasCell(half, 0, -half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
+      shapes.muqarnasCell(-half, 0, half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
+      shapes.muqarnasCell(half, 0, half, size * 0.9, height, inset, variable.fillColor(), variable.strokeColor());
+      popMatrix();
+    } else {
+      pushMatrix();
+      translate(0, 0, zOffset * SCALE_FACTOR);
+      visualizers.draw.basicMuqarnasCell(size, height, inset, variable.fillColor(), variable.strokeColor());
+      popMatrix();
+    }
+
+    visualizers.done();
+  }
+}
+
+public class OavpObjArabesqueTile extends OavpObject {
+  public void setup() {
+    variable
+      .params("complexity", "rotation", "border")
+      .variations("classic", "star-center")
+      .set("s", 100)
+      .set("paramA", 320)
+      .set("paramB", 0)
+      .set("strokeColor", palette.flat.white);
+  }
+
+  public void draw(int iteration) {
+    float size = variable.val("s", iteration);
+    float complexity = variable.val("paramA", iteration);
+    if (variable.ofVariation("star-center")) {
+      complexity = min(complexity + 80, 500);
+    }
+    float rotation = variable.val("paramB", iteration);
+
+    visualizers
+      .create()
+      .center().middle()
+      .use(variable, iteration)
+      .draw.basicArabesqueTile(size, complexity, rotation)
+      .done();
+  }
+}
+
+public class OavpObjRadialStar extends OavpObject {
+  public void setup() {
+    println("[OavpObjRadialStar] paramA: point count (6|8|10|12|16|20), paramB: inner/outer proportion, paramC: rotation");
+
+    variable
+      .params("point-count", "inner-proportion", "rotation", "outer-scale", "line-detail")
+      .set("s", 100)
+      .set("paramA", 250)
+      .set("paramB", 380)
+      .set("paramC", 0)
+      .set("paramD", 500)
+      .set("strokeColor", palette.flat.white);
+  }
+
+  public void draw(int iteration) {
+    float size = variable.val("s", iteration) * constrain(variable.val("paramD", iteration), 100, 500) / 500;
+
+    visualizers
+      .create()
+      .center().middle()
+      .use(variable, iteration)
+      .draw.basicRadialStar(
+        size,
+        variable.val("paramA", iteration),
+        variable.val("paramB", iteration),
+        variable.val("paramC", iteration)
+      )
+      .done();
+  }
+}
+
+public class OavpObjGirihTile extends OavpObject {
+  public void setup() {
+    variable
+      .params("rotation", "elongation", "inset")
+      .variations(
+        "bowtie",
+        "pentagon",
+        "hexagon",
+        "decagon",
+        "rhombus"
+      )
+      .set("s", 80)
+      .set("paramA", 0)
+      .set("paramB", 250)
+      .set("strokeColor", palette.flat.white);
+  }
+
+  public void draw(int iteration) {
+    float size = variable.val("s", iteration);
+    float rotation = variable.val("paramA", iteration);
+    float elongation = variable.val("paramB", iteration);
+
+    visualizers
+      .create()
+      .center().middle()
+      .use(variable, iteration);
+
+    if (variable.ofVariation("pentagon")) {
+      visualizers.draw.basicGirihPentagon(size, rotation);
+    } else if (variable.ofVariation("hexagon")) {
+      visualizers.draw.basicGirihHexagon(size, rotation);
+    } else if (variable.ofVariation("decagon")) {
+      visualizers.draw.basicGirihDecagon(size, rotation);
+    } else if (variable.ofVariation("rhombus")) {
+      visualizers.draw.basicGirihRhombus(size, rotation, elongation);
+    } else {
+      visualizers.draw.basicGirihBowtie(size, rotation);
+    }
+
+    visualizers.done();
+  }
+}
+
+public class OavpObjTessellation extends OavpObject {
+  public void setup() {
+    println("[OavpObjTessellation] paramA: columns, paramB: rows, paramC: gap, paramD: pattern mix, paramE: unit inner/detail");
+
+    variable
+      .params("columns", "rows", "gap", "pattern-mix", "unit-detail")
+      .variations(
+        "eight-star",
+        "arabesque",
+        "girih-bowtie",
+        "radial-star",
+        "girih-hex",
+        "girih-decagon"
+      )
+      .set("s", 40)
+      .set("w", 400)
+      .set("h", 400)
+      .set("paramA", 300)
+      .set("paramB", 300)
+      .set("paramC", 20)
+      .set("paramD", 0)
+      .set("strokeColor", palette.flat.white);
+  }
+
+  public void draw(int iteration) {
+    int cols = max(1, int(map(constrain(variable.val("paramA", iteration), 0, 500), 0, 500, 2, 14)));
+    int rows = max(1, int(map(constrain(variable.val("paramB", iteration), 0, 500), 0, 500, 2, 14)));
+    float gap = map(constrain(variable.val("paramC", iteration), 0, 500), 0, 500, 0, 30);
+    float innerDetail = constrain(variable.val("paramE", iteration), 0, 500) / 500;
+
+    int patternType = 0;
+    if (variable.ofVariation("arabesque")) patternType = 1;
+    else if (variable.ofVariation("girih-bowtie")) patternType = 2;
+    else if (variable.ofVariation("radial-star")) patternType = 3;
+    else if (variable.ofVariation("girih-hex")) patternType = 4;
+    else if (variable.ofVariation("girih-decagon")) patternType = 5;
+    else patternType = int(map(constrain(variable.val("paramD", iteration), 0, 500), 0, 500, 0, 5.99));
+
+    float unitSize = variable.val("s", iteration);
+    float rotation = variable.val("paramD", iteration) * 0.72;
+
+    visualizers
+      .create()
+      .center().middle()
+      .use(variable, iteration)
+      .draw.basicIslamicTessellation(unitSize, cols, rows, gap, patternType, innerDetail, rotation)
+      .done();
   }
 }
