@@ -1,0 +1,9 @@
+#prefabs
+[cloudsalpha]
+
+#cloudsalpha
+[cloudsalpha_a]
+
+#cloudsalpha_a
+Terrain_nostroke_accentafill_cloudsalpha|x:-4100;xIter:800.0;y:-2450;yIter:600.0;yIterFunc:random 100;z:-6200;zr:360;zrIter:180.0;w:7000.0;h:350.0;s:511.0;fillColor:0;paramA:332.0;paramAIter:210.0;paramAIterFunc:random 100;paramB:1662.0;paramC:300.0;paramCIter:400.0;paramCIterFunc:random 100;paramDIter:200.0;paramDIterFunc:random 100;i:11;
+
