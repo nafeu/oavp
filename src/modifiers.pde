@@ -76,10 +76,6 @@ String[] MODIFIER_TYPES = {
   // "beat-toggle-hard",
   // "beat-toggle-soft",
   // "beat-counter",
-  // "quantized-pulser",
-  // "quantized-toggle-hard",
-  // "quantized-toggle-soft",
-  // "quantized-counter",
   "mouse-x",
   "mouse-y",
   "b-roll"
@@ -115,10 +111,6 @@ void setupPreSketchIntervals() {
   // entities.addInterval("beat-toggle-hard", 100, 1);
   // entities.addInterval("beat-toggle-soft", 100, 1);
   // entities.addInterval("beat-counter", 100, 1);
-  // entities.addInterval("quantized-pulser", 100, 1);
-  // entities.addInterval("quantized-toggle-hard", 100, 1);
-  // entities.addInterval("quantized-toggle-soft", 100, 1);
-  // entities.addInterval("quantized-counter", 100, 1);
   entities.addInterval("mouse-x", modDistance, 1);
   entities.addInterval("mouse-y", modDistance, 1);
 }
@@ -152,10 +144,6 @@ void updateDefaultIntervals() {
   // entities.getInterval("beat-toggle-hard").updateRaw(entities.getToggle("beat-toggle-hard").getValue());
   // entities.getInterval("beat-toggle-soft").updateRaw(entities.getToggle("beat-toggle-soft").getValue());
   // entities.getInterval("beat-counter").updateRaw(entities.getCounter("beat-counter").getValue());
-  // entities.getInterval("quantized-pulser").updateRaw(entities.getPulser("quantized-pulser").getValue());
-  // entities.getInterval("quantized-toggle-hard").updateRaw(entities.getToggle("quantized-toggle-hard").getValue());
-  // entities.getInterval("quantized-toggle-soft").updateRaw(entities.getToggle("quantized-toggle-soft").getValue());
-  // entities.getInterval("quantized-counter").updateRaw(entities.getCounter("quantized-counter").getValue());
   entities.getInterval("mouse-x").updateRaw(normalMouseX);
   entities.getInterval("mouse-y").updateRaw(normalMouseY);
 }
@@ -247,18 +235,6 @@ public float getMod(String type, int modDelay) {
     //   break;
     // case "beat-counter":
     //   out = entities.getInterval("beat-counter").getOneDimensionalData(delayIndex);
-    //   break;
-    // case "quantized-pulser":
-    //   out = entities.getInterval("quantized-pulser").getOneDimensionalData(delayIndex);
-    //   break;
-    // case "quantized-toggle-hard":
-    //   out = entities.getInterval("quantized-toggle-hard").getOneDimensionalData(delayIndex);
-    //   break;
-    // case "quantized-toggle-soft":
-    //   out = entities.getInterval("quantized-toggle-soft").getOneDimensionalData(delayIndex);
-    //   break;
-    // case "quantized-counter":
-    //   out = entities.getInterval("quantized-counter").getOneDimensionalData(delayIndex);
     //   break;
     case "mouse-x":
       out = entities.getInterval("mouse-x").getOneDimensionalData(delayIndex);

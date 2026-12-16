@@ -457,10 +457,6 @@ export const OAVP_MOD_TYPES = [
   // 'beat-toggle-hard',
   // 'beat-toggle-soft',
   // 'beat-counter',
-  // 'quantized-pulser',
-  // 'quantized-toggle-hard',
-  // 'quantized-toggle-soft',
-  // 'quantized-counter',
   'mouse-x',
   'mouse-y'
 ]

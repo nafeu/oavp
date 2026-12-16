@@ -5,17 +5,14 @@ final float DEFAULT_ENTITY_DURATION = 0.3;
 
 final String[] DEFAULT_PULSERS = {
   "beat-pulser",
-  "spacebar-pulser",
-  "quantized-pulser"
+  "spacebar-pulser"
 };
 
 final String[] DEFAULT_TOGGLES = {
   "beat-toggle-hard",
   "beat-toggle-soft",
   "spacebar-toggle-hard",
-  "spacebar-toggle-soft",
-  "quantized-toggle-hard",
-  "quantized-toggle-soft"
+  "spacebar-toggle-soft"
 };
 
 final String[] DEFAULT_COUNTERS = {
@@ -23,8 +20,7 @@ final String[] DEFAULT_COUNTERS = {
   "spacebar-counter",
   "spacebar-counter-2",
   "spacebar-counter-4",
-  "spacebar-counter-8",
-  "quantized-counter"
+  "spacebar-counter-8"
 };
 
 final String[] DEFAULT_ROTATORS = {
@@ -106,15 +102,10 @@ void setupPostSketchDefaults() {
 
 void updateSketchDefaults() {
   boolean isBeatOnset = analysis.isBeatOnset();
-  boolean isQuantizedOnset = analysis.isQuantizedOnset();
   entities.getPulser("beat-pulser").pulseIf(isBeatOnset);
   entities.getToggle("beat-toggle-hard").toggleIf(isBeatOnset);
   entities.getToggle("beat-toggle-soft").softToggleIf(isBeatOnset);
   entities.getCounter("beat-counter").incrementIf(isBeatOnset);
-  entities.getPulser("quantized-pulser").pulseIf(isQuantizedOnset);
-  entities.getToggle("quantized-toggle-hard").toggleIf(isQuantizedOnset);
-  entities.getToggle("quantized-toggle-soft").softToggleIf(isQuantizedOnset);
-  entities.getCounter("quantized-counter").incrementIf(isQuantizedOnset);
   entities.getInterval("spacebar-pulser-interval")
     .update(entities.getPulser("spacebar-pulser").getValue());
 

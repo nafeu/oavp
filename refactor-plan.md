@@ -128,7 +128,7 @@ Converting the `.pde` tabs to `.java` classes (the old Phase 5). Possibly later,
 ## Follow-ups noted during Phase 1
 
 - Done: the `ANALYZE_AUDIO` pipeline (`analyzeAudioFile`, the `.deep-analysis.txt` writer, MIDI parsing, `OavpEvent` and the `isEventOn`/`isEventOff`/`getEvent` API, and the related config fields) was removed. Its only consumer was the video-render path. It needs a rewrite if offline analysis is ever wanted again.
-- `analysis.isQuantizedOnset()` is still never set to true, which was already the case in live mode. The `quantized-*` default entities therefore never fire. Decide whether to remove them or to implement quantization.
+- Done: the `quantized-*` default entities, `analysis.isQuantizedOnset()` and the commented-out quantized modifier code were removed. They never fired, because nothing set `isQuantizedOnset` in live mode.
 
 ## Runtime check for Phase 1 (needs a human)
 

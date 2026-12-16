@@ -12,7 +12,6 @@ public class OavpAnalysis {
   private float bufferSmoothing;
   private float levelSmoothing;
   private boolean isBeatOnset;
-  private boolean isQuantizedOnset;
 
   private float[] spectrum;
   private float[] spectrumChunkAvgs;
@@ -431,10 +430,6 @@ public class OavpAnalysis {
    */
   public boolean isBeatOnset() {
     return isBeatOnset;
-  }
-
-  public boolean isQuantizedOnset() {
-    return isQuantizedOnset;
   }
 
   public float getRootMeanSquare(float values[]) {
