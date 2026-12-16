@@ -31,7 +31,6 @@ String[] OBJECT_LIST = {
   "Tessellation",
   "Islamic3D"
   // "Image",
-  // "Lyrics",
 };
 
 String[] SHADER_LIST = {
@@ -56,7 +55,6 @@ public OavpObject createObject(String className) {
     case "Line": object = new OavpObjLine(); break;
     case "Orbital": object = new OavpObjOrbital(); break;
     case "Pyramid": object = new OavpObjPyramid(); break;
-    case "Lyrics": object = new OavpObjLyrics(); break;
     case "RadialSpectrum": object = new OavpObjRadialSpectrum(); break;
     case "Rectangle": object = new OavpObjRectangle(); break;
     case "Shader": object = new OavpObjShader(); break;
@@ -913,22 +911,6 @@ public class OavpObjGridInterval extends OavpObject {
     }
 
     visualizers.done();
-  }
-}
-
-public class OavpObjLyrics extends OavpObject {
-  public void setup() {
-    variable
-      .set("s", 10)
-      .set("fillColor", palette.flat.white);
-  }
-
-  public void draw(int iteration) {
-    text.create()
-      .center().middle()
-      .use(variable)
-      .write("LYRICS HERE")
-      .done();
   }
 }
 

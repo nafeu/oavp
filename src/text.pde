@@ -2,29 +2,13 @@ public class OavpText {
 
   private OavpPosition cursor;
   private float padding;
-  private PFont regular;
-  private PFont bold;
-  private PFont thin;
   private float opacity;
-  private int size;
 
-  OavpText(OavpConfig config, OavpPosition cursor) {
+  OavpText(OavpPosition cursor) {
     this.cursor = cursor;
     this.padding = 50;
     this.opacity = 1.0;
     textMode(MODEL);
-    try {
-      this.regular = createFont(config.FONT_REGULAR, config.FONT_SIZE);
-      this.bold = createFont(config.FONT_BOLD, config.FONT_SIZE);
-      this.thin = createFont(config.FONT_THIN, config.FONT_SIZE);
-      this.size = config.FONT_SIZE;
-      textFont(regular);
-    } catch (Exception e) {
-      println("[ oavp ] Error loading font");
-      debugError(e);
-      exit();
-    }
-
   }
 
   public void setPadding(float padding) {
@@ -43,23 +27,7 @@ public class OavpText {
     return this;
   }
 
-  public OavpText weightRegular() {
-    textFont(this.regular, size);
-    return this;
-  }
-
-  public OavpText weightBold() {
-    textFont(this.bold, size);
-    return this;
-  }
-
-  public OavpText weightThin() {
-    textFont(this.thin, size);
-    return this;
-  }
-
   public OavpText size(int size) {
-    this.size = size;
     textSize(size);
     textLeading(20);
     return this;

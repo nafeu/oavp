@@ -109,6 +109,10 @@ Candidates:
 - Edit mode is on by default at launch, and the `--no-edit` flag starts with it hidden (`cli.pde`). Run it with `processing-java --sketch=src --run --no-edit`.
 - Phase 2 note: Processing's own `--display=N` is a `PApplet.main()` option, and `processing-java --run` only forwards sketch arguments, so the sketch parses its own `--display=N` (`cli.pde`).
 
+## Removed on request
+
+- The `Lyrics` object and all FiraCode font registration (`FONT_REGULAR`, `FONT_BOLD`, `FONT_THIN`, `FONT_SIZE`, `FONT_SCALE`, the `weight*()` methods and the three `createFont` calls). They never loaded on a clean install, and nothing used Bold or Thin. `OavpText` itself stays, using Processing's default font.
+
 ## Out of scope
 
 Converting the `.pde` tabs to `.java` classes (the old Phase 5). Possibly later, if oavp is ever made substantially more portable.

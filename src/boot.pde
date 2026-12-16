@@ -88,7 +88,7 @@ void loadApplication() {
   bootLog("sketch setup (sketch.pde)");
 
   loadEditor();
-  bootLog("editor + fonts");
+  bootLog("editor");
   startWebsocketServer();
   bootLog("websocket server");
   setupSketchPostEditor();
@@ -169,7 +169,7 @@ void runSketchSetup() {
 }
 
 void loadEditor() {
-  text = new OavpText(oavp, entityPosition);
+  text = new OavpText(entityPosition);
   editor = new OavpEditor(input, objects, text);
 }
 
