@@ -73,11 +73,18 @@ boolean isRecording = false;
 boolean isAnimatingBroll = false;
 
 // Display settings must be declared before the window is created.
-// Pick the fullscreen display with --display=N (default 1), see cli.pde.
+// Pick the fullscreen display with --display=N (default 1) and the anti-aliasing
+// level with --smooth=N (default 8, lower is faster to start and to draw), see cli.pde.
 void settings() {
   fullScreen(P3D, flagIntValue(FLAG_DISPLAY, DEFAULT_DISPLAY));
   // size(3840, 2160, P3D); // 4K
-  smooth(8);
+
+  int smoothLevel = flagIntValue(FLAG_SMOOTH, DEFAULT_SMOOTH);
+  if (smoothLevel > 0) {
+    smooth(smoothLevel);
+  } else {
+    noSmooth();
+  }
 }
 
 void setup() {

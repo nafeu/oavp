@@ -2,12 +2,14 @@
 // processing-java and lands in PApplet's `args` field. Normally you don't call
 // processing-java directly, use ./oavp (see `./oavp help`). Equivalent:
 //
-//   processing-java --sketch=src --run --display=2 --commander --no-edit
+//   processing-java --sketch=src --run --display=2 --smooth=4 --commander --no-edit
 
 final String FLAG_NO_EDIT = "--no-edit";       // start with the editor hidden
 final String FLAG_COMMANDER = "--commander";   // also launch the node commander
 final String FLAG_DISPLAY = "--display";       // --display=N, fullscreen display (default 1)
 final int DEFAULT_DISPLAY = 1;
+final String FLAG_SMOOTH = "--smooth";         // --smooth=N, anti-aliasing samples: 0 (off), 2, 3, 4, 8 (default 8)
+final int DEFAULT_SMOOTH = 8;
 
 boolean hasFlag(String flag) {
   if (args == null) {

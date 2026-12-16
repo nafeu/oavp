@@ -38,21 +38,28 @@ void loadApplication() {
   bootLog("loader thread started");
 
   loadLibraries();
+  bootLog("libraries (config, input, minim, ani)");
   loadEntities();
+  bootLog("entities, objects, palette");
   loadAnalysis();
+  bootLog("audio analysis (file or line-in)");
   loadVisualizers();
+  bootLog("visualizers, emitters, shapes");
   autoloadAssets();
-  bootLog("assets loaded");
+  bootLog("data assets");
 
   runSketchSetup();
-  bootLog("sketch setup done");
+  bootLog("sketch setup (sketch.pde)");
 
   loadEditor();
+  bootLog("editor + fonts");
   startWebsocketServer();
+  bootLog("websocket server");
   setupSketchPostEditor();
 
   if (hasFlag(FLAG_COMMANDER)) {
     startNodeServer();
+    bootLog("node commander launched");
   }
 
   println("[ oavp ] Initialization complete.");
@@ -96,6 +103,7 @@ void autoloadAssets() {
 
   for (File file : files) {
     String name = file.getName();
+    long assetStart = System.currentTimeMillis();
 
     switch (getFileExtension(file)) {
       case "svg":
@@ -112,8 +120,9 @@ void autoloadAssets() {
         entities.addMovie(name);
         break;
       default:
-        break;
+        continue;
     }
+    println("[ oavp ]   " + name + " loaded in " + (System.currentTimeMillis() - assetStart) + "ms");
   }
 }
 

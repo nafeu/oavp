@@ -28,12 +28,14 @@ Commands:
 
 Run options:
   --display N     Fullscreen on display N (default 1)
+  --smooth N      Anti-aliasing samples: 0 (off), 2, 3, 4 or 8 (default 8)
   --commander     Also launch the node commander (off by default)
   --no-edit       Start with the editor hidden (edit mode is on by default)
 
 Examples:
   ./oavp
   ./oavp run --display 2 --commander
+  ./oavp run --smooth 4
   ./oavp run --no-edit
 
 Set OAVP_DRY_RUN=1 to print the processing-java command instead of running it.
@@ -89,6 +91,12 @@ cmd_run() {
         sketch_args+=("--display=$2"); shift 2 ;;
       --display=*)
         [[ "${1#--display=}" =~ ^[0-9]+$ ]] || fail "--display needs a number, e.g. --display=2"
+        sketch_args+=("$1"); shift ;;
+      --smooth)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]] || fail "--smooth needs a number, e.g. --smooth 4 (0 turns it off)"
+        sketch_args+=("--smooth=$2"); shift 2 ;;
+      --smooth=*)
+        [[ "${1#--smooth=}" =~ ^[0-9]+$ ]] || fail "--smooth needs a number, e.g. --smooth=4 (0 turns it off)"
         sketch_args+=("$1"); shift ;;
       --commander) use_commander=1; sketch_args+=("$1"); shift ;;
       --no-edit)   sketch_args+=("$1"); shift ;;

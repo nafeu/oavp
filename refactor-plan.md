@@ -82,6 +82,10 @@ A root-level `./oavp` launcher:
 
 ## Phase 3: boot-time wins (each measured against Phase 0)
 
+**Status (partial):**
+- Done: `--smooth=N` (default unchanged at 8), and per-stage and per-asset boot timings in the console.
+- Deferred until timings are collected: lazy asset loading (`src/data` currently only has two PNGs, so there is little to gain), building the GUI in parallel with loading (Ani, Minim and ControlP5 all register methods on the same `PApplet` from different threads, which is a race risk), the JVM CDS archive (`processing-java --run` can't pass JVM flags, so it would need the direct-JVM launch path from Phase 2), and the commander reconnect. The commander now only runs with `--commander` and already starts at the end of loading, so starting it earlier gains little.
+
 1. Lazy or opt-in asset autoload. A `.mov` is the likely worst case.
 2. Configurable `smooth()`.
 3. Defer the ControlP5 GUI build and the font creation until edit mode is first used, or move them into the loader thread.

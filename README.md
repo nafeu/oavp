@@ -44,6 +44,7 @@ cp sample-sketch.txt src/sketch.pde
 ```
 ./oavp                          # launch the sketch
 ./oavp run --display 2          # fullscreen on display 2 (default is 1)
+./oavp run --smooth 4           # anti-aliasing samples (default 8, 0 turns it off)
 ./oavp run --no-edit            # start with the editor hidden (edit mode is on by default)
 ./oavp run --commander          # also start the node commander (off by default)
 ./oavp build                    # headless compile check
