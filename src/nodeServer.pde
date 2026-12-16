@@ -32,24 +32,28 @@ void startNodeServer() {
   }
 }
 
+final Object nodeServerLock = new Object();
+
+// Safe to call from any thread and more than once.
 void stopNodeServer() {
-  if (nodeServerProcess == null) {
+  Process process;
+  synchronized (nodeServerLock) {
+    process = nodeServerProcess;
+    nodeServerProcess = null;
+  }
+  if (process == null) {
     return;
   }
 
   try {
     println("[ oavp ] Stopping Node.js server...");
-    nodeServerProcess.destroy();
-    nodeServerProcess.waitFor();
+    process.destroy();
+    if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+      process.destroyForcibly();
+    }
     println("[ oavp ] Node.js server stopped.");
   } catch (Exception e) {
     System.err.println("[ oavp ] Error stopping Node.js server");
-    debugError(e);
+    process.destroyForcibly();
   }
-  nodeServerProcess = null;
-}
-
-// Called by Processing when the sketch shuts down
-void dispose() {
-  stopNodeServer();
 }

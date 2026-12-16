@@ -3,7 +3,6 @@
 
 final long BOOT_START_MILLIS = System.currentTimeMillis();
 long bootLastMillis = BOOT_START_MILLIS;
-boolean bootFirstFrameLogged = false;
 
 // Logs time since the previous boot stage and since JVM start (when available).
 void bootLog(String stage) {
@@ -19,10 +18,19 @@ void bootLog(String stage) {
   bootLastMillis = now;
 }
 
-void bootLogFirstFrame() {
-  if (!bootFirstFrameLogged) {
-    bootFirstFrameLogged = true;
-    bootLog("first sketch frame");
+boolean launchStateApplied = false;
+
+// Runs once, on the first frame drawn after loading completes (main thread).
+void onFirstLoadedFrame() {
+  if (launchStateApplied) {
+    return;
+  }
+  launchStateApplied = true;
+  bootLog("first sketch frame");
+
+  // Edit mode is on by default; pass --no-edit to start with it hidden.
+  if (!hasFlag(FLAG_NO_EDIT) && !editor.isEditMode) {
+    editor.toggleEditMode();
   }
 }
 

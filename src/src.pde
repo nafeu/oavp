@@ -9,6 +9,8 @@
 //   camera.pde      camera + background drawing
 //   events.pde      keyboard / mouse / movie callbacks
 //   nodeServer.pde  node commander lifecycle
+//   shutdown.pde    graceful shutdown (Cmd+Q, Ctrl+C, exit())
+//   cli.pde         command line flags
 
 import ddf.minim.analysis.*;
 import ddf.minim.*;
@@ -81,6 +83,7 @@ void settings() {
 void setup() {
   context = this;
   noLoop();
+  registerShutdownHook();
 
   println("[ oavp ] github.com/nafeu/oavp");
 
@@ -104,7 +107,7 @@ void draw() {
   }
 
   try {
-    bootLogFirstFrame();
+    onFirstLoadedFrame();
     editor.handleKeyInputs();
     updateHelpers();
     updateEntities();

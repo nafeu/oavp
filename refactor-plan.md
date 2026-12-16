@@ -95,6 +95,12 @@ Candidates:
 - Make `saveFrame` recording asynchronous.
 - Send screenshots without writing a temp file.
 
+## Added on request (on branch `refactor/src-cleanup`)
+
+- Graceful shutdown (`shutdown.pde`): a JVM shutdown hook plus a `dispose()` override. Cmd+Q, Ctrl+C, `exit()` and fatal errors all stop the node commander (with a 2s timeout, then a forced kill) and stop Minim.
+- Edit mode is on by default at launch, and the `--no-edit` flag starts with it hidden (`cli.pde`). Run it with `processing-java --sketch=src --run --no-edit`.
+- Note for Phase 2: Processing already understands `--display=N` itself, but only when the sketch calls `fullScreen(P3D)` without a display number. That is probably simpler than a custom flag. I'd confirm it on a real run before relying on it.
+
 ## Out of scope
 
 Converting the `.pde` tabs to `.java` classes (the old Phase 5). Possibly later, if oavp is ever made substantially more portable.
@@ -111,3 +117,5 @@ Run the sketch and confirm:
 - `e` enters edit mode, and `1`-`4` and the spacebar still respond outside edit mode.
 - `y` saves a screenshot, and the camera and background behave as before.
 - The node commander still starts (it is still unconditional until Phase 2).
+- Edit mode is already on when the first frame appears, and `--no-edit` hides it.
+- Cmd+Q closes the window, and the console shows `Shutting down...` then `Shutdown complete.`. No `node` process is left behind (`pgrep -fl index.mjs`).
