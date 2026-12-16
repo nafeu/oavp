@@ -4,34 +4,29 @@ import java.io.File;
 // Flag to indicate when a screenshot should be captured (must be done on main thread)
 boolean shouldCaptureScreenshot = false;
 
+// Encodes an image as PNG bytes in memory (no temp file).
+byte[] encodePng(PImage image) throws IOException {
+  image.loadPixels();
+  java.awt.image.BufferedImage buffered = new java.awt.image.BufferedImage(
+    image.width, image.height, java.awt.image.BufferedImage.TYPE_INT_ARGB
+  );
+  buffered.setRGB(0, 0, image.width, image.height, image.pixels, 0, image.width);
+
+  java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+  javax.imageio.ImageIO.write(buffered, "png", out);
+  return out.toByteArray();
+}
+
 void sendScreenshot() {
   try {
-    // Capture the current frame
-    PImage screenshot = get();
+    // Capture the current frame and encode it as a base64 data URL
+    String base64Image = Base64.getEncoder().encodeToString(encodePng(get()));
 
-    // Save to a temporary file
-    String tempPath = sketchPath("temp_screenshot.png");
-    screenshot.save(tempPath);
-
-    // Read the file as bytes
-    byte[] imageBytes = loadBytes(tempPath);
-
-    // Encode to base64
-    String base64Image = Base64.getEncoder().encodeToString(imageBytes);
-
-    // Create JSON message
     JSONObject screenshotMessage = new JSONObject();
     screenshotMessage.setString("type", "screenshot");
     screenshotMessage.setString("data", "data:image/png;base64," + base64Image);
 
-    // Send via websocket
     server.sendMessage(screenshotMessage.toString());
-
-    // Clean up temp file
-    File tempFile = new File(tempPath);
-    if (tempFile.exists()) {
-      tempFile.delete();
-    }
   } catch (Exception e) {
     println("[ oavp ] Error sending screenshot: " + e.getMessage());
     e.printStackTrace();

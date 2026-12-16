@@ -74,12 +74,18 @@ boolean isRecording = false;
 boolean isAnimatingBroll = false;
 
 // Display settings must be declared before the window is created.
+// Fullscreen by default; --size=WxH opens a fixed-size window instead (e.g. 4K exports).
 // Pick the fullscreen display with --display=N (default 1) and the anti-aliasing
 // level with --smooth=N (default 8, lower is faster to start and to draw), see cli.pde.
 void settings() {
   preloadSystemFonts();
-  fullScreen(P3D, flagIntValue(FLAG_DISPLAY, DEFAULT_DISPLAY));
-  // size(3840, 2160, P3D); // 4K
+
+  int[] windowSize = flagSizeValue();
+  if (windowSize != null) {
+    size(windowSize[0], windowSize[1], P3D);
+  } else {
+    fullScreen(P3D, flagIntValue(FLAG_DISPLAY, DEFAULT_DISPLAY));
+  }
 
   int smoothLevel = flagIntValue(FLAG_SMOOTH, DEFAULT_SMOOTH);
   if (smoothLevel > 0) {

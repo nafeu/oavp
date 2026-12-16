@@ -100,7 +100,9 @@ A root-level `./oavp` launcher:
 - Done: `OavpVariable.val()` no longer does 3-5 reflective `getDeclaredField` lookups plus string concatenation on every call. The `Field` handles are cached per property. A standalone benchmark on the bundled JDK measured about 100ns per call before and 24ns after (about 4x). That is only noticeable in scenes with many thousands of `val()` calls per frame, for example high iteration counts.
 - Done: `./oavp run --profile` prints the average `update`, `draw` and `editor` time per frame, the worst frame, and fps every 5s. Use it on a real scene to decide what to optimize next.
 - Checked and not worth doing: the per-frame string-keyed `HashMap` lookups (`entities.getPulser("beat-pulser")`, `objects.get("camera")`) cost about tens of nanoseconds each, so caching them gains little.
-- Still open, and depends on `--profile` numbers from a heavy scene: retained-mode `PShape` for static geometry, asynchronous `saveFrame` recording, and screenshots without the temp file.
+- Done: screenshots sent to the commander are encoded in memory instead of through `temp_screenshot.png` (the PNG round trip was checked in a standalone harness).
+- Static export support: `./oavp run --size WxH` opens a fixed-size window (for example `3840x2160` for 4K) instead of fullscreen. It replaces the commented-out 4K line in `settings()` that had to be edited by hand.
+- Performance is fine for now, since the focus is static exports. Revisit the items below when the 3D animation logic is reworked. They depend on `--profile` numbers from a heavy scene: retained-mode `PShape` for static geometry and asynchronous `saveFrame` recording.
 
 Candidates:
 - Cache the string-keyed lookups that run every frame, like `entities.getPulser("beat-pulser")` and `objects.get("camera")`.
