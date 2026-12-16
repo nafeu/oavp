@@ -151,3 +151,41 @@ public class OavpCamera {
   }
 }
 
+
+// Per-frame default camera and background, driven by the "camera" and
+// "background" objects (see setupPostSketchDefaults in defaults.pde).
+
+void drawBackground() {
+  OavpVariable backgroundVariable = objects.get("background").variable;
+  palette.reset(
+    backgroundVariable.fillColor,
+    backgroundVariable.strokeColor,
+    backgroundVariable.strokeWeight
+  );
+}
+
+void drawCamera() {
+  OavpVariable cameraVariable = objects.get("camera").variable;
+
+  float x = cameraVariable.val("x");
+  float y = cameraVariable.val("y");
+  float z = cameraVariable.val("z");
+
+  float centerX = width / 2.0 + x;
+  float centerY = height / 2.0 + y;
+  float eyeZ = ((height / 2.0) / tan(PI * 30.0 / 180.0)) + z;
+
+  camera(
+    centerX * SCALE_FACTOR, centerY * SCALE_FACTOR, eyeZ * SCALE_FACTOR,
+    centerX * SCALE_FACTOR, centerY * SCALE_FACTOR, z * SCALE_FACTOR,
+    x * SCALE_FACTOR, (1 + y) * SCALE_FACTOR, z * SCALE_FACTOR
+  );
+
+  float fov = PI / 3.0;
+  float cameraZ = (height / 2.0) / tan(fov / 2.0);
+
+  perspective(
+    fov, float(width) / float(height),
+    cameraZ / 10.0 * SCALE_FACTOR, (cameraZ * 10.0 + cameraVariable.val("paramA")) * SCALE_FACTOR
+  );
+}

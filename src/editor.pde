@@ -12,6 +12,7 @@ int TOOL_ITERATION = 10;
 int TOOL_ITERATION_COUNT = 11;
 
 // KEYS
+int KEY_SPACE = 32;
 int KEY_1 = 49;
 int KEY_2 = 50;
 int KEY_3 = 51;

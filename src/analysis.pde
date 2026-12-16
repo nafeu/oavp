@@ -2,28 +2,19 @@ public class OavpAnalysis {
   private FFT fft;
   private AudioPlayer player;
   private AudioInput input;
-  private AudioSample track;
   private BeatDetect beat;
-  private PrintWriter deepAnalysisWriter;
 
-  private HashMap<Float, List<String>> midiData;
-  List<Float> midiDataMsKeys;
-  Set<Integer> midiNotesUsed;
 
-  private HashMap<Integer, OavpEvent> oavpEvents;
 
   private int avgSize;
   private int bufferSize;
-  private float sampleRate;
   private float spectrumSmoothing;
   private float bufferSmoothing;
   private float levelSmoothing;
-  private String seperator;
   private boolean isBeatOnset;
   private boolean isQuantizedOnset;
 
   private float[] spectrum;
-  private float[] lastSpectrum;
   private float[] spectrumChunkAvgs;
   private float minSpectrumVal = 0.0f;
   private float maxSpectrumVal = 0.0f;
@@ -31,11 +22,7 @@ public class OavpAnalysis {
   private int spectrumChunkCount = 5;
 
   private float[] leftBuffer;
-  private float[] lastLeftBuffer;
   private float[] rightBuffer;
-  private float[] lastRightBuffer;
-  private float[] leftSamples;
-  private float[] rightSamples;
 
   private float leftLevel;
   private float lastLeftLevel = 0.0f;
@@ -54,38 +41,15 @@ public class OavpAnalysis {
   OavpAnalysis (Minim minim, OavpConfig config) {
     beat = new BeatDetect();
     beat.setSensitivity(300);
-    oavpEvents = new HashMap<Integer, OavpEvent>();
     if (config.AUDIO_FILE != null && config.AUDIO_FILE != "") {
-      if (config.ANALYZE_AUDIO) {
-        println("[ oavp ] Analyzing audio file: " + config.AUDIO_FILE);
-        deepAnalysisWriter = createWriter(dataPath(config.AUDIO_FILE + ".deep-analysis.txt"));
-        seperator = config.AUDIO_ANALYSIS_SEPERATOR;
-        bufferSize = config.BUFFER_SIZE;
-        track = minim.loadSample(config.AUDIO_FILE, bufferSize * 2);
-        sampleRate = track.sampleRate();
-        leftSamples = track.getChannel(AudioSample.LEFT);
-        rightSamples = track.getChannel(AudioSample.RIGHT);
-        fft = new FFT(bufferSize, sampleRate);
-        fft.logAverages(config.MIN_BANDWIDTH_PER_OCTAVE, config.BANDS_PER_OCTAVE);
-        avgSize = fft.avgSize();
-        lastLeftBuffer = new float[bufferSize];
-        lastRightBuffer = new float[bufferSize];
-        lastSpectrum = new float[avgSize];
-        java.util.Arrays.fill(lastLeftBuffer, 0.0);
-        java.util.Arrays.fill(lastRightBuffer, 0.0);
-        java.util.Arrays.fill(lastSpectrum, 0.0);
-      } else if (config.ENABLE_VIDEO_RENDER) {
-        println("[ oavp ] Rendering movie...");
-      } else {
-        println("[ oavp ] Loading audio file: " + config.AUDIO_FILE);
-        player = minim.loadFile(config.AUDIO_FILE, config.BUFFER_SIZE);
-        player.loop();
-        isLineIn = false;
-        fft = new FFT(player.bufferSize(), player.sampleRate());
-        fft.logAverages(config.MIN_BANDWIDTH_PER_OCTAVE, config.BANDS_PER_OCTAVE);
-        avgSize = fft.avgSize();
-        bufferSize = player.bufferSize();
-      }
+      println("[ oavp ] Loading audio file: " + config.AUDIO_FILE);
+      player = minim.loadFile(config.AUDIO_FILE, config.BUFFER_SIZE);
+      player.loop();
+      isLineIn = false;
+      fft = new FFT(player.bufferSize(), player.sampleRate());
+      fft.logAverages(config.MIN_BANDWIDTH_PER_OCTAVE, config.BANDS_PER_OCTAVE);
+      avgSize = fft.avgSize();
+      bufferSize = player.bufferSize();
     } else {
       input = minim.getLineIn();
       isLineIn = true;
@@ -482,310 +446,5 @@ public class OavpAnalysis {
     }
 
     return (float) Math.sqrt(squareSum / n);
-  }
-
-  public void analyzeAudioFile(OavpConfig config) {
-    println("[ oavp ] Audio Analysis - bufferSize: " + bufferSize);
-    println("[ oavp ] Audio Analysis - sampleRate: " + sampleRate);
-
-    float[] buffer = new float[bufferSize];
-    leftBuffer = new float[bufferSize];
-    rightBuffer = new float[bufferSize];
-
-    println("[ oavp ] Audio Analysis - buffer length: " + buffer.length);
-    println("[ oavp ] Audio Analysis - samples length: " + leftSamples.length);
-    println("[ oavp ] Audio Analysis - logAverages minBandwidth: 22, bandsPerOctave: 3");
-    println("[ oavp ] Audio Analysis - beat detect sensitivity: 10");
-
-    int totalChunks = (leftSamples.length / bufferSize) + 1;
-
-    println("[ oavp ] Audio Analysis - total chunks: " + totalChunks);
-    println("[ oavp ] Audio Analysis - track length (ms): " + track.length());
-    println("[ oavp ] Audio Analysis - avgSize (number of FFT slices) " + avgSize);
-
-    float quantizationIntervalMs = (60000 / float(config.TARGET_BPM)) / config.QUANTIZATION;
-
-    int audioLengthMs = track.length();
-    float timeRemainder = audioLengthMs % quantizationIntervalMs;
-    float timeQuotient = (audioLengthMs - timeRemainder) / quantizationIntervalMs;
-
-    List<Float> quantizationMarkers = new ArrayList();
-
-    for (int i = 0; i < int(timeQuotient); i++) {
-      quantizationMarkers.add(i * quantizationIntervalMs);
-    }
-
-    println("[ oavp ] Audio Analysis - Total Beat Markers: " + quantizationMarkers.size());
-
-    if (config.MIDI_FILE != null && config.MIDI_FILE != "") {
-      println("[ oavp ] Audio Analysis - Parsing Midi File");
-      File midiFile = new File(dataPath(config.MIDI_FILE));
-      midiData = new HashMap<Float, List<String>>();
-      midiDataMsKeys = new ArrayList<Float>();
-      midiNotesUsed = new HashSet<Integer>();
-      try {
-        Sequence seq = MidiSystem.getSequence(midiFile);
-        Track[] midiTracks = seq.getTracks();
-        int ppq = seq.getResolution();
-        Track midiTrack = midiTracks[0];
-
-        for (int i = 0; i < midiTrack.size(); i++) {
-          MidiEvent midiEvent = midiTrack.get(i);
-          long tick = midiEvent.getTick();
-
-          int msPerTick = (60000 / (config.TARGET_BPM * ppq));
-          float ms = tick * msPerTick;
-
-          if (midiEvent.getMessage() instanceof ShortMessage) {
-            ShortMessage shortMessage = (ShortMessage) midiEvent.getMessage();
-            int command = shortMessage.getCommand();
-            if (command == ShortMessage.NOTE_OFF || command == ShortMessage.NOTE_ON) {
-              String midiEntry = shortMessage.getData1() + "-" + (command == ShortMessage.NOTE_ON ? 1 : 0) + "-" + shortMessage.getData2();
-              midiNotesUsed.add(shortMessage.getData1());
-              if (midiData.containsKey(ms)) {
-                midiData.get(ms).add(midiEntry);
-              } else {
-                List<String> midiEntries = new ArrayList<String>();
-                midiEntries.add(midiEntry);
-                midiData.put(ms, midiEntries);
-                midiDataMsKeys.add(ms);
-              }
-            }
-          }
-        }
-      } catch(Exception e) {
-        e.printStackTrace();
-        exit();
-      }
-
-      println("[ oavp ] Audio Analysis - MIDI Notes Used: " + midiNotesUsed);
-    }
-
-    for (int chunkIndex = 0; chunkIndex < totalChunks; ++chunkIndex) {
-      int chunkStartIndex = chunkIndex * bufferSize;
-      int chunkSize = min(leftSamples.length - chunkStartIndex, bufferSize);
-
-      // Copy the chunks into respective buffers
-      System.arraycopy(leftSamples, chunkStartIndex, leftBuffer, 0, chunkSize);
-      System.arraycopy(rightSamples, chunkStartIndex, rightBuffer, 0, chunkSize);
-
-      // LEFT BUFFER DEFAULT FOR FFT
-      buffer = leftBuffer;
-
-      // If we don't have any samples left, fill the remaining with 0
-      if ( chunkSize < bufferSize ) {
-        java.util.Arrays.fill( buffer, chunkSize, buffer.length - 1, 0.0 );
-      }
-
-      // Push buffer into fft.forward to get our fast fourier transform
-      fft.forward( buffer );
-      beat.detect( buffer );
-      leftLevel = getRootMeanSquare(leftBuffer);
-      rightLevel = getRootMeanSquare(rightBuffer);
-
-      // Apply smoothing and averages
-      float currLeftLevel;
-      currLeftLevel = leftLevel;
-      leftLevel = (levelSmoothing) * lastLeftLevel + ((1 - levelSmoothing) * currLeftLevel);
-      if (currLeftLevel > maxLeftLevel) {
-        maxLeftLevel = currLeftLevel;
-      }
-      if (!firstMinDone || (currLeftLevel < minLeftLevel)) {
-        minLeftLevel = leftLevel;
-      }
-
-      float currRightLevel;
-      currRightLevel = rightLevel;
-      rightLevel = (levelSmoothing) * lastRightLevel + ((1 - levelSmoothing) * currRightLevel);
-      if (currRightLevel > maxRightLevel) {
-        maxRightLevel = currRightLevel;
-      }
-      if (!firstMinDone || (currRightLevel < minRightLevel)) {
-        minRightLevel = rightLevel;
-      }
-
-      for (int i = 0; i < bufferSize; i++) {
-        float currLeftBuffer;
-        float currRightBuffer;
-        currLeftBuffer = leftBuffer[i];
-        currRightBuffer = rightBuffer[i];
-        leftBuffer[i] = (bufferSmoothing) * lastLeftBuffer[i] + ((1 - bufferSmoothing) * currLeftBuffer);
-        rightBuffer[i] = (bufferSmoothing) * lastRightBuffer[i] + ((1 - bufferSmoothing) * currRightBuffer);
-      }
-
-      for (int i = 0; i < avgSize; i++) {
-        float currSpectrumVal;
-        if (useDB) {
-          currSpectrumVal = dB(fft.getAvg(i));
-        }
-        else {
-          currSpectrumVal = fft.getAvg(i);
-        }
-        spectrum[i] = (spectrumSmoothing) * lastSpectrum[i] + ((1 - spectrumSmoothing) * currSpectrumVal);
-        if (spectrum[i] > maxSpectrumVal) {
-          maxSpectrumVal = spectrum[i];
-        }
-        if (!firstMinDone || (spectrum[i] < minSpectrumVal)) {
-          minSpectrumVal = spectrum[i];
-        }
-      }
-
-      // Store last buffer values (for next smoothing)
-      lastLeftLevel = leftLevel;
-      lastRightLevel = rightLevel;
-      System.arraycopy(leftBuffer, 0, lastLeftBuffer, 0, bufferSize);
-      System.arraycopy(rightBuffer, 0, lastRightBuffer, 0, bufferSize);
-      System.arraycopy(spectrum, 0, lastSpectrum, 0, avgSize);
-
-      // Append TIME
-      float timeValue = chunkStartIndex / sampleRate;
-
-      StringBuilder deepAnalysisMsg = new StringBuilder(nf(timeValue, 0, 3).replace(',', '.'));
-
-      // Append Left Level & Right Level
-      deepAnalysisMsg.append(seperator + nf(leftLevel, 0, config.ANALYSIS_PRECISION).replace(',', '.'));
-      deepAnalysisMsg.append(seperator + nf(rightLevel, 0, config.ANALYSIS_PRECISION).replace(',', '.'));
-
-      // Append Left Buffer & Right Buffer
-      for (int i=0; i < bufferSize; ++i) {
-        deepAnalysisMsg.append(seperator + nf(leftBuffer[i], 0, config.ANALYSIS_PRECISION).replace(',', '.'));
-      }
-      for (int i=0; i < bufferSize; ++i) {
-        deepAnalysisMsg.append(seperator + nf(rightBuffer[i], 0, config.ANALYSIS_PRECISION).replace(',', '.'));
-      }
-
-      // Append Spectrum (non avged)
-      for (int i=0; i < avgSize; ++i) {
-        deepAnalysisMsg.append(seperator + nf(spectrum[i], 0, config.ANALYSIS_PRECISION).replace(',', '.'));
-      }
-
-      // Append Events
-      deepAnalysisMsg.append(seperator);
-
-      if (beat.isOnset()) {
-        deepAnalysisMsg.append(config.DEFAULT_EVENTS.BEAT + "-1-100" + config.EVENTS_SEPERATOR);
-      }
-
-      float timeValueMs = timeValue * 1000;
-
-      if (quantizationMarkers.size() > 0) {
-        float quantizationMarkerMs = quantizationMarkers.get(0);
-        float timeDifference = abs(timeValueMs - quantizationMarkerMs);
-
-        if (timeDifference <= 10 || timeValueMs > quantizationMarkerMs) {
-          quantizationMarkers.remove(0);
-          deepAnalysisMsg.append(config.DEFAULT_EVENTS.QUANTIZATION_MARKER + "-1-100" + config.EVENTS_SEPERATOR);
-        }
-      }
-
-      if (config.MIDI_FILE != null) {
-        if (midiDataMsKeys.size() > 0) {
-          float midiDataMsKey = midiDataMsKeys.get(0);
-          float timeDifference = abs(timeValueMs - midiDataMsKey);
-
-          if (timeDifference <= 10 || timeValueMs > midiDataMsKey) {
-            midiDataMsKeys.remove(0);
-
-            List<String> midiDataEntry = (List) midiData.get(midiDataMsKey);
-            String encodedMidiEvent = String.join(config.EVENTS_SEPERATOR, midiDataEntry);
-
-            deepAnalysisMsg.append(encodedMidiEvent);
-          }
-        }
-      }
-
-      deepAnalysisWriter.println(deepAnalysisMsg.toString());
-    }
-    track.close();
-    deepAnalysisWriter.flush();
-    deepAnalysisWriter.close();
-    println("[ oavp ] Audio file analysis done.");
-  }
-
-  public void readAnalysis(OavpConfig config, float[] analysisData, String[] eventsData) {
-    parseAnalysisData(analysisData, config);
-    parseEvents(eventsData);
-    parseDefaultEvents(config);
-  }
-
-  private void parseAnalysisData(float[] analysisData, OavpConfig config) {
-    leftLevel = analysisData[config.ANALYSIS_LEFT_LEVEL_INDEX];
-    rightLevel = analysisData[config.ANALYSIS_RIGHT_LEVEL_INDEX];
-    System.arraycopy(analysisData, config.ANALYSIS_INDEX, leftBuffer, 0, bufferSize);
-    System.arraycopy(analysisData, config.ANALYSIS_INDEX + bufferSize, rightBuffer, 0, bufferSize);
-    System.arraycopy(analysisData, config.ANALYSIS_INDEX + bufferSize + bufferSize, spectrum, 0, avgSize);
-  }
-
-  private void parseEvents(String[] eventsData) {
-    oavpEvents.clear();
-    for (int i = 0; i < eventsData.length; i++) {
-      if (eventsData[i].length() > 0) {
-        OavpEvent event = new OavpEvent(eventsData[i]);
-        oavpEvents.put(event.getNote(), event);
-      }
-    }
-  }
-
-  private void parseDefaultEvents(OavpConfig config) {
-    isBeatOnset = false;
-    isQuantizedOnset = false;
-
-    if (oavpEvents.containsKey(config.DEFAULT_EVENTS.BEAT)) {
-      isBeatOnset = true;
-    }
-    if (oavpEvents.containsKey(config.DEFAULT_EVENTS.QUANTIZATION_MARKER)) {
-      isQuantizedOnset = true;
-    }
-  }
-
-  public boolean isEventOn(int note) {
-    if (oavpEvents.containsKey(note) && oavpEvents.get(note).isOn()) {
-      return true;
-    }
-    return false;
-  }
-
-  public boolean isEventOff(int note) {
-    if (oavpEvents.containsKey(note) && oavpEvents.get(note).isOff()) {
-      return true;
-    }
-    return false;
-  }
-
-  public OavpEvent getEvent(int note) {
-    return oavpEvents.get(note);
-  }
-}
-
-public class OavpEvent {
-  private int note;
-  private boolean state;
-  private int velocity;
-
-  OavpEvent(String eventData) {
-    String[] eventDataSplit = eventData.split("-");
-    this.note = int(eventDataSplit[0]);
-    this.state = int(eventDataSplit[1]) == 1;
-    this.velocity = int(eventDataSplit[2]);
-  }
-
-  public int getNote() {
-    return this.note;
-  }
-
-  public int getVelocity() {
-    return this.velocity;
-  }
-
-  public boolean getState() {
-    return this.state;
-  }
-
-  public boolean isOn() {
-    return this.state == true;
-  }
-
-  public boolean isOff() {
-    return this.state == false;
   }
 }

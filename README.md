@@ -30,7 +30,6 @@ cp sample-sketch.txt src/sketch.pde
     - [`Ani`](http://www.looksgood.de/libraries/Ani/)
     - [`Minim`](https://code.compartmental.net/minim/)
     - [`ControlP5`](https://sojamo.de/libraries/controlP5/)
-    - [`Video Export`](https://funprogramming.org/VideoExport-for-Processing/)
     - [`Processing Video`](https://processing.org/reference/libraries/video/index.html)
     - [`webSockets`](https://github.com/alexandrainst/processing_websockets)
 

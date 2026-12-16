@@ -1,0 +1,123 @@
+// Application loading. loadApplication() runs on its own thread (started from
+// setup() via thread()) while draw() shows the loading screen.
+
+final long BOOT_START_MILLIS = System.currentTimeMillis();
+long bootLastMillis = BOOT_START_MILLIS;
+boolean bootFirstFrameLogged = false;
+
+// Logs time since the previous boot stage and since JVM start (when available).
+void bootLog(String stage) {
+  long now = System.currentTimeMillis();
+  String sinceJvm = "";
+  try {
+    long jvmStart = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
+    sinceJvm = " | " + (now - jvmStart) + "ms since JVM start";
+  } catch (Throwable t) {
+    // management module unavailable, skip the JVM-relative timing
+  }
+  println("[ oavp ] boot: " + stage + " +" + (now - bootLastMillis) + "ms" + sinceJvm);
+  bootLastMillis = now;
+}
+
+void bootLogFirstFrame() {
+  if (!bootFirstFrameLogged) {
+    bootFirstFrameLogged = true;
+    bootLog("first sketch frame");
+  }
+}
+
+void loadApplication() {
+  bootLog("loader thread started");
+
+  loadLibraries();
+  loadEntities();
+  loadAnalysis();
+  loadVisualizers();
+  autoloadAssets();
+  bootLog("assets loaded");
+
+  runSketchSetup();
+  bootLog("sketch setup done");
+
+  loadEditor();
+  startWebsocketServer();
+  setupSketchPostEditor();
+
+  startNodeServer();
+
+  println("[ oavp ] Initialization complete.");
+  loaded = true;
+  bootLog("load complete");
+}
+
+void loadLibraries() {
+  oavp = new OavpConfig();
+  input = new OavpInput();
+  minim = new Minim(context);
+  Ani.init(context);
+}
+
+void loadEntities() {
+  entityPosition = new OavpPosition(0, 0);
+  entities = new OavpEntityManager(context, minim);
+  objects = new OavpObjectManager();
+
+  if (oavp.ENABLE_ORTHO) {
+    ortho();
+  }
+
+  palette = new OavpPalette(oavp);
+}
+
+void loadAnalysis() {
+  analysis = new OavpAnalysis(minim, oavp);
+}
+
+void loadVisualizers() {
+  visualizers = new OavpVisualizer(analysis, entityPosition, entities);
+  emitters = new OavpEmitter(analysis, entities);
+  shapes = new OavpShape();
+  muqarnasBuilder = new OavpMuqarnasBuilder();
+}
+
+// Loads every svg / image / movie found in the sketch's data folder.
+void autoloadAssets() {
+  File[] files = new File(dataPath("")).listFiles();
+
+  for (File file : files) {
+    String name = file.getName();
+
+    switch (getFileExtension(file)) {
+      case "svg":
+        println("[ oavp ] Loading svg: " + name);
+        entities.addSvg(name);
+        break;
+      case "jpg":
+      case "png":
+        println("[ oavp ] Loading image: " + name);
+        entities.addImg(name);
+        break;
+      case "mov":
+        println("[ oavp ] Loading movie: " + name);
+        entities.addMovie(name);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+void runSketchSetup() {
+  setupPreSketchDefaults();
+  setupSketch();
+  setupPostSketchDefaults();
+}
+
+void loadEditor() {
+  text = new OavpText(oavp, entityPosition);
+  editor = new OavpEditor(input, objects, text);
+}
+
+void startWebsocketServer() {
+  server = new WebsocketServer(context, oavp.WEBSOCKET_PORT, "/commands");
+}
