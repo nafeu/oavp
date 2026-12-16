@@ -4,67 +4,91 @@ A custom editor with scriptable objects to help build audio visualizers and gene
 
 # Setup and Installation
 
-### Mac/Linux
+1. Download and install the [Processing IDE](https://processing.org/download/).
+2. In the Processing IDE, go to `Tools` > `Install "processing-java"`.
 
-```
-git clone https://github.com/nafeu/oavp.git
-cd oavp
-cp sample-sketch.txt src/sketch.pde
-```
+   <img src="https://nafeu.github.io/oavp/oavp-install-processing-java.png"/>
 
-### PC
+3. Go to `Sketch` > `Import Library` and install the following libraries:
+   - [`Ani`](http://www.looksgood.de/libraries/Ani/)
+   - [`Minim`](https://code.compartmental.net/minim/)
+   - [`ControlP5`](https://sojamo.de/libraries/controlP5/)
+   - [`Video`](https://processing.org/reference/libraries/video/index.html)
+   - [`webSockets`](https://github.com/alexandrainst/processing_websockets)
 
-1. Download this repo onto your machine and navigate to the `src` folder.
-2. Create a new file inside `oavp/src` called `sketch.pde`
-3. Copy the contents of `sample-sketch.txt` into `sketch.pde`
+   <img src="https://nafeu.github.io/oavp/oavp-add-library.png"/>
 
-### Dependency Installation (All Systems)
+4. Clone the repo and check that everything is in place:
 
-1. Download and install the [`Processing IDE`](https://processing.org/download/)
-2. Open the Processing IDE (create a new sketch if one isn't already create for you) and do the following:
-  - Go to `Tools` > `Install "processing-java"`
+   ```
+   git clone https://github.com/nafeu/oavp.git
+   cd oavp
+   ./oavp doctor
+   ```
 
-  <img src="https://nafeu.github.io/oavp/oavp-install-processing-java.png"/>
+The first `./oavp run` creates `src/sketch.pde` from `sample-sketch.txt` for you. That file is your own sketch, so edit it freely.
 
-  - Go to `Sketch` > `Import Library` and install the following libraries:
-    - [`Ani`](http://www.looksgood.de/libraries/Ani/)
-    - [`Minim`](https://code.compartmental.net/minim/)
-    - [`ControlP5`](https://sojamo.de/libraries/controlP5/)
-    - [`Processing Video`](https://processing.org/reference/libraries/video/index.html)
-    - [`webSockets`](https://github.com/alexandrainst/processing_websockets)
+## Running
 
-  <img src="https://nafeu.github.io/oavp/oavp-add-library.png"/>
-
-3. Open the `oavp/src` folder in the **Processing IDE** and run the sketch.
-
-### Running from the command line
-
-`./oavp` wraps `processing-java` (it creates `src/sketch.pde` from the sample on first run):
+`./oavp` wraps `processing-java`:
 
 ```
 ./oavp                          # launch the sketch
 ./oavp run --display 2          # fullscreen on display 2 (default is 1)
 ./oavp run --size 3840x2160     # fixed-size window instead of fullscreen (e.g. 4K exports)
 ./oavp run --smooth 4           # anti-aliasing samples (default 8, 0 turns it off)
-./oavp run --profile            # print per-frame timings every 5s
 ./oavp run --no-edit            # start with the editor hidden (edit mode is on by default)
+./oavp run --no-audio           # don't open the audio input (no mic prompt)
 ./oavp run --commander          # also start the node commander (off by default)
-./oavp build                    # headless compile check
+./oavp run --profile            # print per-frame timings every 5s
+./oavp build                    # compile check only, no window
 ./oavp doctor                   # check processing-java, libraries and node
 ./oavp export                   # export a standalone macOS app
+./oavp help                     # full option list
 ```
 
-The first `--commander` run installs the commander's npm dependencies (see `.node-version` for the expected node version). Quit with `cmd + q` or `ctrl + c`, both shut the sketch (and the commander) down cleanly.
+Quit with `cmd + q` or `ctrl + c`. Both shut the sketch (and the commander, if it was started) down cleanly. Set `OAVP_DRY_RUN=1` to print the underlying `processing-java` command instead of running it.
 
-Alternatively you can also use [`processing-sublime`](https://github.com/b-g/processing-sublime) to build and run oavp using Sublime Text or use [this](https://marketplace.visualstudio.com/items?itemName=Tobiah.language-pde) vscode plugin.
+You can also open `src` in the Processing IDE and run it from there, or use [`processing-sublime`](https://github.com/b-g/processing-sublime) or this [vscode plugin](https://marketplace.visualstudio.com/items?itemName=Tobiah.language-pde).
+
+### The commander
+
+The commander is a node app (see `.node-version`) that talks to the sketch over websockets. It generates sketches, loads saved exports and shows screenshots in a browser UI.
+
+```
+./oavp run --commander          # starts the sketch and the commander together
+```
+
+The first run installs its npm dependencies. The UI is served at `http://localhost:3001`. You can also start it by hand with `cd tools/commander && npm ci && npm start`.
+
+## Headless mode (no display)
+
+`./oavp headless` runs the real sketch inside a Linux container on a virtual display with software OpenGL. It needs no monitor or desktop session, so it also works on a server. The sketch's websocket is published on `localhost:6287`, which is where the commander already looks, so the commander works with it unchanged.
+
+```
+brew install colima docker && colima start   # once; any Docker runtime works
+./oavp headless                              # foreground, ctrl + c to stop
+./oavp headless --size 3840x2160 --smooth 2 --detach
+./oavp headless stop                         # stop a detached container
+```
+
+- The first run builds the `oavp-headless` image (it downloads Processing, about 250MB). Pass `--rebuild` to rebuild it.
+- Options: `--size WxH` (default 1080x864), `--smooth N` (default 8, 2 to 4 is faster with software rendering) and `--profile`.
+- The sketch runs with `--no-audio --no-edit`, so there's no editor overlay and the audio analysis stays silent.
+- The repo is mounted into the container and your Processing `libraries` folder is mounted read-only.
+- To drive it, start the commander on the host with `cd tools/commander && npm ci && npm start`, or run the protocol checks in `tools/commander/headless-checks/`. Both request screenshots from the container's sketch.
+- Software rendering is much slower than a GPU. On an Apple M4 Pro, a real scene ran at about 28 fps at 1080x864 (smoothing 8) and about 11 fps at 3840x2160 (smoothing 2). That's plenty for static exports and slow for heavy 3D animation.
+- The commander's browser UI hasn't been tested against the container. Its URLs are hardcoded to `localhost`.
+
+More detail and known caveats are in [`docker/README.md`](docker/README.md).
 
 ## Creating & Running Sketches
 
-Once you run the sketch, give it a few seconds to fully launch, then press `e` to activate edit mode. Refer to the keybindings table below for usage instructions:
+Edit mode is on by default once the sketch has loaded (use `--no-edit` to start without it). Press `e` to toggle it. Refer to the keybindings table below for usage instructions:
 
 | Key | Description | Usage |
 |-|-|-|
-| `e` | Activate edit mode |  |
+| `e` | Toggle edit mode |  |
 | `n` | Create new object | `↕` then `enter` to select an object to create |
 | `[` | Select previous object in list |  |
 | `]` | Select next object in list |  |
@@ -74,7 +98,7 @@ Once you run the sketch, give it a few seconds to fully launch, then press `e` t
 | `m` | Select Move Tool: Move object origin in xyz dimensions | `↔` to move in **x** dimension<br />`↕` to move in **y** dimension<br />`↕` + `shift` to move in **z** dimension |
 | `s` | Select Resize Tool: Resize the object (only applies to a few objects, use **transform** option otherwise) | `↕` to change **s** value |
 | `t` | Select Transform Tool: Transform object width, height or length | `↔` to change **w**<br />`↕` to change **h**<br />`↕` + `shift` to change **l** |
-| `r` | Select Rotate Tool: Rotate object around xyz dimensions | `↔` eto change **xr**<br />`↕` to change **yr**<br />`↕` + `shift` to change **zr** |
+| `r` | Select Rotate Tool: Rotate object around xyz dimensions | `↔` to change **xr**<br />`↕` to change **yr**<br />`↕` + `shift` to change **zr** |
 | `c` | Select Colour Tool: Change object stroke and fill colours | `↔` to change selected colour<br />`↕` to change selected palette<br />`enter` to apply selection to stroke<br />`shift` + `enter` to apply selection to fill<br />`ctrl` + `enter` to apply selection to stroke and fill<br />`delete/backspace` to remove stroke<br />`shift` + `delete/backspace` to remove fill<br />`ctrl` + `delete/backspace` reset colours<br />`backslash` to select random palette<br />`shift` + `backslash` to apply random stroke and fill combination from selected palette |
 | `b` | Select Weight Tool: Change object's stroke weight | `↕` to change **strokeWeight** |
 | `z` | Select Modifiers Tool: Augment or animate object properties with different modifier types | `↕` to select an object property<br />`↔` to change value<br />`enter` to select modifier type |
@@ -90,7 +114,7 @@ Once you run the sketch, give it a few seconds to fully launch, then press `e` t
 
 Check out the full guide and docs available [at the repo's wiki here](https://github.com/nafeu/oavp/wiki). Documentation is a still a huge work-in-progress and I would greatly appreciate if anyone was interested in helping out. PRs are welcome!
 
-*2023 Update: the oavp wiki docs are very outdated and due for an overhaul.*
+*The wiki docs are outdated and due for an overhaul. Prefer this README for setup and CLI usage.*
 
 ## Presets
 
