@@ -96,6 +96,12 @@ A root-level `./oavp` launcher:
 
 ## Phase 4: runtime performance (profile first)
 
+**Status (partial):**
+- Done: `OavpVariable.val()` no longer does 3-5 reflective `getDeclaredField` lookups plus string concatenation on every call. The `Field` handles are cached per property. A standalone benchmark on the bundled JDK measured about 100ns per call before and 24ns after (about 4x). That is only noticeable in scenes with many thousands of `val()` calls per frame, for example high iteration counts.
+- Done: `./oavp run --profile` prints the average `update`, `draw` and `editor` time per frame, the worst frame, and fps every 5s. Use it on a real scene to decide what to optimize next.
+- Checked and not worth doing: the per-frame string-keyed `HashMap` lookups (`entities.getPulser("beat-pulser")`, `objects.get("camera")`) cost about tens of nanoseconds each, so caching them gains little.
+- Still open, and depends on `--profile` numbers from a heavy scene: retained-mode `PShape` for static geometry, asynchronous `saveFrame` recording, and screenshots without the temp file.
+
 Candidates:
 - Cache the string-keyed lookups that run every frame, like `entities.getPulser("beat-pulser")` and `objects.get("camera")`.
 - Pre-parse the palette hex strings instead of calling `unhex("FF"+substring)` per frame.

@@ -11,6 +11,7 @@
 //   nodeServer.pde  node commander lifecycle
 //   shutdown.pde    graceful shutdown (Cmd+Q, Ctrl+C, exit())
 //   cli.pde         command line flags
+//   profiler.pde    optional frame profiler (--profile)
 
 import ddf.minim.analysis.*;
 import ddf.minim.*;
@@ -92,6 +93,7 @@ void setup() {
   context = this;
   noLoop();
   registerShutdownHook();
+  setupProfiler();
 
   println("[ oavp ] github.com/nafeu/oavp");
 
@@ -125,16 +127,24 @@ void draw() {
 
   try {
     onFirstLoadedFrame();
+
+    long t = profileNow();
     editor.handleKeyInputs();
     updateHelpers();
     updateEntities();
+    t = profileLap(PROFILE_UPDATE, t);
+
     if (!editor.isCreateMode) {
       drawSketchDefaults();
       drawSketch();
       objects.draw();
     }
+    t = profileLap(PROFILE_DRAW, t);
+
     editor.drawIfEditMode();
     runPendingFrameTasks();
+    profileLap(PROFILE_EDITOR, t);
+    profileFrameDone();
   } catch (Exception e) {
     fatal("draw loop", e);
   }

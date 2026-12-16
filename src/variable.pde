@@ -6,6 +6,31 @@ String[] PARAM_FIELDS = {
   "paramE"
 };
 
+// val() runs for every property read of every object on every frame, so the
+// reflection handles for a property are resolved once and cached.
+// Order: [value, mod, modType, iter, iterFunc]. An entry is null if the field
+// doesn't exist for that property.
+final String[] VARIABLE_FIELD_SUFFIXES = { "", "Mod", "ModType", "Iter", "IterFunc" };
+final java.util.Map<String, Field[]> VARIABLE_FIELD_CACHE = new java.util.concurrent.ConcurrentHashMap<String, Field[]>();
+
+Field[] variableFieldsFor(String prop) {
+  Field[] cached = VARIABLE_FIELD_CACHE.get(prop);
+  if (cached != null) {
+    return cached;
+  }
+
+  Field[] fields = new Field[VARIABLE_FIELD_SUFFIXES.length];
+  for (int i = 0; i < fields.length; i++) {
+    try {
+      fields[i] = OavpVariable.class.getDeclaredField(prop + VARIABLE_FIELD_SUFFIXES[i]);
+    } catch (NoSuchFieldException e) {
+      fields[i] = null;
+    }
+  }
+  VARIABLE_FIELD_CACHE.put(prop, fields);
+  return fields;
+}
+
 public class OavpVariable {
   public String name = "";
 
@@ -114,25 +139,20 @@ public class OavpVariable {
   }
 
   public float val(String prop) {
-    try {
-      Field field = this.getClass().getDeclaredField(prop);
-      Field fieldMod = this.getClass().getDeclaredField(prop + "Mod");
-      Field fieldModType = this.getClass().getDeclaredField(prop + "ModType");
+    Field[] f = variableFieldsFor(prop);
 
-      if (field.get(this).getClass() == Integer.class) {
-        int baseValue = (int) field.get(this);
-        float mod = (float) fieldMod.get(this);
-        float modMultiplier = getMod((String) fieldModType.get(this), this.modDelay);
-        float output = baseValue + (mod * modMultiplier);
-        return output;
+    try {
+      if (f[0] == null || f[1] == null || f[2] == null) {
+        throw new NoSuchFieldException(prop);
       }
 
-      if (field.get(this).getClass() == Float.class) {
-        float baseValue = (float) field.get(this);
-        float mod = (float) fieldMod.get(this);
-        float modMultiplier = getMod((String) fieldModType.get(this), this.modDelay);
-        float output = baseValue + (mod * modMultiplier);
-        return output;
+      Object base = f[0].get(this);
+
+      if (base.getClass() == Integer.class || base.getClass() == Float.class) {
+        float baseValue = ((Number) base).floatValue();
+        float mod = (float) f[1].get(this);
+        float modMultiplier = getMod((String) f[2].get(this), this.modDelay);
+        return baseValue + (mod * modMultiplier);
       }
     } catch (Exception e) {
       e.printStackTrace();
@@ -141,40 +161,29 @@ public class OavpVariable {
   }
 
   public float val(String prop, int iteration) {
-    try {
-      Field field = this.getClass().getDeclaredField(prop);
-      Field fieldMod = this.getClass().getDeclaredField(prop + "Mod");
-      Field fieldModType = this.getClass().getDeclaredField(prop + "ModType");
-      Field fieldIter = this.getClass().getDeclaredField(prop + "Iter");
-      Field fieldIterFunc = this.getClass().getDeclaredField(prop + "IterFunc");
+    Field[] f = variableFieldsFor(prop);
 
-      if (field.get(this).getClass() == Integer.class) {
-        int baseValue = (int) field.get(this);
-        float mod = (float) fieldMod.get(this);
-        float iter = (float) fieldIter.get(this);
-        float modMultiplier = getMod(
-          (String) fieldModType.get(this),
-          iteration > 0 ? iteration : this.modDelay
-        );
-        float iterMultiplier = getFunc((String) fieldIterFunc.get(this), iteration);
-        float output = baseValue + (mod * modMultiplier) + (iter * iterMultiplier);
-        // println("i_baseValue: ", baseValue);
-        // println("i_iter: ", iter);
-        // println("i_iterMultiplier: ", iterMultiplier);
-        return output;
+    try {
+      for (Field field : f) {
+        if (field == null) {
+          throw new NoSuchFieldException(prop);
+        }
       }
 
-      if (field.get(this).getClass() == Float.class) {
-        float baseValue = (float) field.get(this);
-        float mod = (float) fieldMod.get(this);
-        float modMultiplier = getMod((String) fieldModType.get(this), this.modDelay);
-        float iter = (float) fieldIter.get(this);
-        float iterMultiplier = getFunc((String) fieldIterFunc.get(this), iteration);
-        float output = baseValue + (mod * modMultiplier) + (iter * iterMultiplier);
-        // println("f_baseValue: ", baseValue);
-        // println("f_iter: ", iter);
-        // println("f_iterMultiplier: ", iterMultiplier);
-        return output;
+      Object base = f[0].get(this);
+      boolean isInt = base.getClass() == Integer.class;
+
+      if (isInt || base.getClass() == Float.class) {
+        float baseValue = ((Number) base).floatValue();
+        float mod = (float) f[1].get(this);
+        float iter = (float) f[3].get(this);
+        // Integer properties apply the iteration to the modifier delay too
+        float modMultiplier = getMod(
+          (String) f[2].get(this),
+          (isInt && iteration > 0) ? iteration : this.modDelay
+        );
+        float iterMultiplier = getFunc((String) f[4].get(this), iteration);
+        return baseValue + (mod * modMultiplier) + (iter * iterMultiplier);
       }
     } catch (Exception e) {
       e.printStackTrace();

@@ -30,6 +30,7 @@ Run options:
   --display N     Fullscreen on display N (default 1)
   --smooth N      Anti-aliasing samples: 0 (off), 2, 3, 4 or 8 (default 8)
   --commander     Also launch the node commander (off by default)
+  --profile       Print per-frame timing (update/draw/editor) every 5s
   --no-edit       Start with the editor hidden (edit mode is on by default)
 
 Examples:
@@ -99,7 +100,7 @@ cmd_run() {
         [[ "${1#--smooth=}" =~ ^[0-9]+$ ]] || fail "--smooth needs a number, e.g. --smooth=4 (0 turns it off)"
         sketch_args+=("$1"); shift ;;
       --commander) use_commander=1; sketch_args+=("$1"); shift ;;
-      --no-edit)   sketch_args+=("$1"); shift ;;
+      --no-edit|--profile) sketch_args+=("$1"); shift ;;
       *) fail "unknown option for run: $1 (see ./oavp help)" ;;
     esac
   done
