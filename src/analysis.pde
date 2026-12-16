@@ -36,8 +36,10 @@ public class OavpAnalysis {
   private boolean firstMinDone = true;
   private boolean useDB = true;
   private boolean isLineIn;
+  // No audio source at all (no input device, or --no-audio): every value stays at zero.
+  private boolean isSilent;
 
-  OavpAnalysis (Minim minim, OavpConfig config) {
+  OavpAnalysis (Minim minim, OavpConfig config, boolean forceSilent) {
     beat = new BeatDetect();
     beat.setSensitivity(300);
     if (config.AUDIO_FILE != null && config.AUDIO_FILE != "") {
@@ -50,12 +52,27 @@ public class OavpAnalysis {
       avgSize = fft.avgSize();
       bufferSize = player.bufferSize();
     } else {
-      input = minim.getLineIn();
+      if (forceSilent) {
+        println("[ oavp ] Audio disabled (--no-audio), analysis will stay silent.");
+      } else {
+        input = minim.getLineIn();
+        if (input == null) {
+          println("[ oavp ] No audio input device available, analysis will stay silent.");
+        }
+      }
+
       isLineIn = true;
-      fft = new FFT(input.bufferSize(), input.sampleRate());
+      isSilent = (input == null);
+
+      if (isSilent) {
+        fft = new FFT(config.BUFFER_SIZE, 44100);
+        bufferSize = config.BUFFER_SIZE;
+      } else {
+        fft = new FFT(input.bufferSize(), input.sampleRate());
+        bufferSize = input.bufferSize();
+      }
       fft.logAverages(config.MIN_BANDWIDTH_PER_OCTAVE, config.BANDS_PER_OCTAVE);
       avgSize = fft.avgSize();
-      bufferSize = input.bufferSize();
     }
     spectrum = new float[avgSize];
     spectrumChunkAvgs = new float[spectrumChunkCount];
@@ -168,6 +185,11 @@ public class OavpAnalysis {
    * Apply fast-fourier transform and spectrum smoothing on audio
    */
   public void forward() {
+    if (isSilent) {
+      isBeatOnset = false;
+      return;
+    }
+
     detectBeat();
 
     // Adjust smoothing on left level
@@ -327,7 +349,7 @@ public class OavpAnalysis {
    * @return the current active input buffer size
    */
   public int getBufferSize() {
-    if (isLineIn) {
+    if (isLineIn && !isSilent) {
       return input.bufferSize();
     }
     return bufferSize;

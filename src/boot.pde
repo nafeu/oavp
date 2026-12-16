@@ -123,7 +123,7 @@ void loadEntities() {
 }
 
 void loadAnalysis() {
-  analysis = new OavpAnalysis(minim, oavp);
+  analysis = new OavpAnalysis(minim, oavp, hasFlag(FLAG_NO_AUDIO));
 }
 
 void loadVisualizers() {

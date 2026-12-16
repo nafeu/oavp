@@ -22,7 +22,7 @@ public class OavpPulser {
 
   public void pulse() {
     value = 1;
-    ani = Ani.to(this, duration, "value", 0, easing);
+    ani = OavpAni.tween(this, duration, "value", 0, easing);
   }
 
   public void pulseIf(boolean trigger) {
@@ -267,7 +267,7 @@ public class OavpEmission {
   }
 
   private void start(float duration, Easing easing) {
-    Ani.to(this, duration, "value", target, easing);
+    OavpAni.tween(this, duration, "value", target, easing);
   }
 
   public void update() {
@@ -385,12 +385,12 @@ public class OavpCounter {
 
   public void increment() {
     count++;
-    ani = Ani.to(this, duration, "value", count, easing);
+    ani = OavpAni.tween(this, duration, "value", count, easing);
   }
 
   public void increment(float duration, Easing easing) {
     count++;
-    ani = Ani.to(this, duration, "value", count, easing);
+    ani = OavpAni.tween(this, duration, "value", count, easing);
   }
 
   public void incrementIf(Boolean trigger) {
@@ -487,17 +487,17 @@ public class OavpRotator {
     int currIndex = index % storage.size();
     index = index + 1 % storage.size();
     float[] values = (float[]) storage.get(currIndex);
-    aniX = Ani.to(this, duration, "x", values[0], easing);
-    aniY = Ani.to(this, duration, "y", values[1], easing);
-    aniZ = Ani.to(this, duration, "z", values[2], easing);
+    aniX = OavpAni.tween(this, duration, "x", values[0], easing);
+    aniY = OavpAni.tween(this, duration, "y", values[1], easing);
+    aniZ = OavpAni.tween(this, duration, "z", values[2], easing);
   }
 
   public void randomize() {
     index = floor(random(0, storage.size())) % storage.size();
     float[] values = (float[]) storage.get(index);
-    aniX = Ani.to(this, duration, "x", values[0], easing);
-    aniY = Ani.to(this, duration, "y", values[1], easing);
-    aniZ = Ani.to(this, duration, "z", values[2], easing);
+    aniX = OavpAni.tween(this, duration, "x", values[0], easing);
+    aniY = OavpAni.tween(this, duration, "y", values[1], easing);
+    aniZ = OavpAni.tween(this, duration, "z", values[2], easing);
   }
 
   public void rotateIf(boolean trigger) {
@@ -584,7 +584,7 @@ public class OavpColorRotator {
 
   private void animate() {
     value = 0;
-    ani = Ani.to(this, duration, "value", 1, easing);
+    ani = OavpAni.tween(this, duration, "value", 1, easing);
   }
 
   public void rotateIf(boolean trigger) {
@@ -628,15 +628,15 @@ public class OavpOscillator {
 
   private void loop() {
     if (value == 0) {
-      ani = Ani.to(this, duration, "value", 1, easing, "onEnd:loop");
+      ani = OavpAni.tween(this, duration, "value", 1, easing, "onEnd:loop");
     } else {
-      ani = Ani.to(this, duration, "value", 0, easing, "onEnd:loop");
+      ani = OavpAni.tween(this, duration, "value", 0, easing, "onEnd:loop");
     }
   }
 
   private void restart() {
     value = 0;
-    ani = Ani.to(this, duration, "value", 1, easing, "onEnd:loop");
+    ani = OavpAni.tween(this, duration, "value", 1, easing, "onEnd:loop");
   }
 
   public float getValue() {
@@ -758,10 +758,10 @@ public class OavpToggle {
 
   public void softToggle() {
     if (target == 1) {
-      ani = Ani.to(this, duration, "value", target, easing);
+      ani = OavpAni.tween(this, duration, "value", target, easing);
       target = 0;
     } else {
-      ani = Ani.to(this, duration, "value", target, easing);
+      ani = OavpAni.tween(this, duration, "value", target, easing);
       target = 1;
     }
   }

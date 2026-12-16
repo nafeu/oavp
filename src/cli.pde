@@ -5,6 +5,7 @@
 //   processing-java --sketch=src --run --display=2 --size=3840x2160 --smooth=4 --commander --no-edit
 
 final String FLAG_NO_EDIT = "--no-edit";       // start with the editor hidden
+final String FLAG_NO_AUDIO = "--no-audio";   // don't open the audio input (also the automatic fallback when there is none)
 final String FLAG_COMMANDER = "--commander";   // also launch the node commander
 final String FLAG_DISPLAY = "--display";       // --display=N, fullscreen display (default 1)
 final int DEFAULT_DISPLAY = 1;

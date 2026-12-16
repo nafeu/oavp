@@ -147,6 +147,9 @@ void draw() {
     }
     t = profileLap(PROFILE_DRAW, t);
 
+    // Capture before the editor overlay is drawn so commander previews show the sketch only.
+    captureRequestedScreenshot();
+
     editor.drawIfEditMode();
     runPendingFrameTasks();
     profileLap(PROFILE_EDITOR, t);
@@ -177,16 +180,19 @@ void updateEntities() {
   }
 }
 
+// Sends a screenshot to the commander if one was requested (must run on the draw thread).
+void captureRequestedScreenshot() {
+  if (shouldCaptureScreenshot) {
+    sendScreenshot();
+    shouldCaptureScreenshot = false;
+  }
+}
+
 // Work that must run on the main (draw) thread after a frame has been drawn.
 void runPendingFrameTasks() {
   if (EXPORT_SKETCH) {
     editor.exportSketchToFile();
     EXPORT_SKETCH = false;
-  }
-
-  if (shouldCaptureScreenshot) {
-    sendScreenshot();
-    shouldCaptureScreenshot = false;
   }
 
   if (shouldExit) {

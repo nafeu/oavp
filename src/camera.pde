@@ -121,33 +121,33 @@ public class OavpCamera {
   }
 
   public void moveBackward(float distance) {
-    aniEyeMovementZ = Ani.to(this.eyeMovement, duration, "z", eyeMovement.z + distance, easing);
-    aniCenterMovementZ = Ani.to(this.centerMovement, duration, "z", centerMovement.z + distance, easing);
+    aniEyeMovementZ = OavpAni.tween(this.eyeMovement, duration, "z", eyeMovement.z + distance, easing);
+    aniCenterMovementZ = OavpAni.tween(this.centerMovement, duration, "z", centerMovement.z + distance, easing);
   }
 
   public void moveForward(float distance) {
-    aniEyeMovementZ = Ani.to(this.eyeMovement, duration, "z", eyeMovement.z - distance, easing);
-    aniCenterMovementZ = Ani.to(this.centerMovement, duration, "z", centerMovement.z - distance, easing);
+    aniEyeMovementZ = OavpAni.tween(this.eyeMovement, duration, "z", eyeMovement.z - distance, easing);
+    aniCenterMovementZ = OavpAni.tween(this.centerMovement, duration, "z", centerMovement.z - distance, easing);
   }
 
   public void moveLeft(float distance) {
-    aniEyeMovementX = Ani.to(this.eyeMovement, duration, "x", eyeMovement.x - distance, easing);
-    aniCenterMovementX = Ani.to(this.centerMovement, duration, "x", centerMovement.x - distance, easing);
+    aniEyeMovementX = OavpAni.tween(this.eyeMovement, duration, "x", eyeMovement.x - distance, easing);
+    aniCenterMovementX = OavpAni.tween(this.centerMovement, duration, "x", centerMovement.x - distance, easing);
   }
 
   public void moveRight(float distance) {
-    aniEyeMovementX = Ani.to(this.eyeMovement, duration, "x", eyeMovement.x + distance, easing);
-    aniCenterMovementX = Ani.to(this.centerMovement, duration, "x", centerMovement.x + distance, easing);
+    aniEyeMovementX = OavpAni.tween(this.eyeMovement, duration, "x", eyeMovement.x + distance, easing);
+    aniCenterMovementX = OavpAni.tween(this.centerMovement, duration, "x", centerMovement.x + distance, easing);
   }
 
   public void moveUp(float distance) {
-    aniEyeMovementY = Ani.to(this.eyeMovement, duration, "y", eyeMovement.y - distance, easing);
-    aniCenterMovementY = Ani.to(this.centerMovement, duration, "y", centerMovement.y - distance, easing);
+    aniEyeMovementY = OavpAni.tween(this.eyeMovement, duration, "y", eyeMovement.y - distance, easing);
+    aniCenterMovementY = OavpAni.tween(this.centerMovement, duration, "y", centerMovement.y - distance, easing);
   }
 
   public void moveDown(float distance) {
-    aniEyeMovementY = Ani.to(this.eyeMovement, duration, "y", eyeMovement.y + distance, easing);
-    aniCenterMovementY = Ani.to(this.centerMovement, duration, "y", centerMovement.y + distance, easing);
+    aniEyeMovementY = OavpAni.tween(this.eyeMovement, duration, "y", eyeMovement.y + distance, easing);
+    aniCenterMovementY = OavpAni.tween(this.centerMovement, duration, "y", centerMovement.y + distance, easing);
   }
 }
 

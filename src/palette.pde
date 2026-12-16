@@ -91,7 +91,7 @@ public class OavpPalette {
     colorB = colorA;
     colorA = newColor;
     rotatingValue = 1;
-    ani = Ani.to(this, duration, "rotatingValue", 0, easing);
+    ani = OavpAni.tween(this, duration, "rotatingValue", 0, easing);
   }
 
   public void setRotatingColorIf(boolean trigger, color newColor, float duration, Easing easing) {
