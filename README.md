@@ -37,6 +37,22 @@ cp sample-sketch.txt src/sketch.pde
 
 3. Open the `oavp/src` folder in the **Processing IDE** and run the sketch.
 
+### Running from the command line
+
+`./oavp` wraps `processing-java` (it creates `src/sketch.pde` from the sample on first run):
+
+```
+./oavp                          # launch the sketch
+./oavp run --display 2          # fullscreen on display 2 (default is 1)
+./oavp run --no-edit            # start with the editor hidden (edit mode is on by default)
+./oavp run --commander          # also start the node commander (off by default)
+./oavp build                    # headless compile check
+./oavp doctor                   # check processing-java, libraries and node
+./oavp export                   # export a standalone macOS app
+```
+
+The first `--commander` run installs the commander's npm dependencies (see `.node-version` for the expected node version). Quit with `cmd + q` or `ctrl + c`, both shut the sketch (and the commander) down cleanly.
+
 Alternatively you can also use [`processing-sublime`](https://github.com/b-g/processing-sublime) to build and run oavp using Sublime Text or use [this](https://marketplace.visualstudio.com/items?itemName=Tobiah.language-pde) vscode plugin.
 
 ## Creating & Running Sketches

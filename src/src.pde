@@ -72,10 +72,10 @@ String framePrefix = "frame";
 boolean isRecording = false;
 boolean isAnimatingBroll = false;
 
-// Display settings must be declared before the window is created. Phase 2 of
-// refactor-plan.md moves the display selection behind a CLI flag.
+// Display settings must be declared before the window is created.
+// Pick the fullscreen display with --display=N (default 1), see cli.pde.
 void settings() {
-  fullScreen(P3D, 1);
+  fullScreen(P3D, flagIntValue(FLAG_DISPLAY, DEFAULT_DISPLAY));
   // size(3840, 2160, P3D); // 4K
   smooth(8);
 }

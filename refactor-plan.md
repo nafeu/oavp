@@ -60,6 +60,8 @@ Also in this phase:
 
 ## Phase 2: smoother CLI
 
+**Status: launcher, `--display` and `--commander` are done and the build passes. The two timing items at the end (the direct-JVM fast path and rebuild skipping) are deferred until Phase 0 numbers exist. Needs a runtime check, see below.**
+
 A root-level `./oavp` launcher:
 
 - `./oavp run [--display N] [--commander]` launches the sketch.
@@ -99,7 +101,7 @@ Candidates:
 
 - Graceful shutdown (`shutdown.pde`): a JVM shutdown hook plus a `dispose()` override. Cmd+Q, Ctrl+C, `exit()` and fatal errors all stop the node commander (with a 2s timeout, then a forced kill) and stop Minim.
 - Edit mode is on by default at launch, and the `--no-edit` flag starts with it hidden (`cli.pde`). Run it with `processing-java --sketch=src --run --no-edit`.
-- Note for Phase 2: Processing already understands `--display=N` itself, but only when the sketch calls `fullScreen(P3D)` without a display number. That is probably simpler than a custom flag. I'd confirm it on a real run before relying on it.
+- Phase 2 note: Processing's own `--display=N` is a `PApplet.main()` option, and `processing-java --run` only forwards sketch arguments, so the sketch parses its own `--display=N` (`cli.pde`).
 
 ## Out of scope
 
@@ -119,3 +121,10 @@ Run the sketch and confirm:
 - The node commander still starts (it is still unconditional until Phase 2).
 - Edit mode is already on when the first frame appears, and `--no-edit` hides it.
 - Cmd+Q closes the window, and the console shows `Shutting down...` then `Shutdown complete.`. No `node` process is left behind (`pgrep -fl index.mjs`).
+
+## Runtime check for Phase 2 (needs a human)
+
+- `./oavp` launches. The node commander does **not** start (`pgrep -fl index.mjs` is empty).
+- `./oavp run --commander` starts the commander, and Cmd+Q stops it.
+- `./oavp run --display 2` opens on the second display, and an invalid display falls back to the default.
+- `./oavp run --no-edit` starts with the editor hidden.

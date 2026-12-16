@@ -51,7 +51,9 @@ void loadApplication() {
   startWebsocketServer();
   setupSketchPostEditor();
 
-  startNodeServer();
+  if (hasFlag(FLAG_COMMANDER)) {
+    startNodeServer();
+  }
 
   println("[ oavp ] Initialization complete.");
   loaded = true;

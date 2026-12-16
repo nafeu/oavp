@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+#
+# oavp launcher: run, build and check the sketch from the command line.
+# See `./oavp help`.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SKETCH_DIR="$ROOT/src"
+SKETCH_FILE="$SKETCH_DIR/sketch.pde"
+SAMPLE_SKETCH="$ROOT/sample-sketch.txt"
+COMMANDER_DIR="$ROOT/tools/commander"
+REQUIRED_LIBRARIES=(Ani minim controlP5 video webSockets)
+
+log()  { echo "[ oavp ] $*"; }
+fail() { echo "[ oavp ] error: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Usage: ./oavp <command> [options]
+
+Commands:
+  run [options]   Launch the sketch (default command)
+  build           Compile only (headless check, no window)
+  doctor          Check that everything oavp needs is installed
+  export          Export a standalone macOS app (tools/scripts/export-app.sh)
+  help            Show this message
+
+Run options:
+  --display N     Fullscreen on display N (default 1)
+  --commander     Also launch the node commander (off by default)
+  --no-edit       Start with the editor hidden (edit mode is on by default)
+
+Examples:
+  ./oavp
+  ./oavp run --display 2 --commander
+  ./oavp run --no-edit
+
+Set OAVP_DRY_RUN=1 to print the processing-java command instead of running it.
+EOF
+}
+
+require_processing_java() {
+  command -v processing-java >/dev/null 2>&1 || fail \
+    "processing-java not found. In the Processing IDE use Tools > Install \"processing-java\"."
+}
+
+# Sketchbook folder used by Processing (libraries live in <sketchbook>/libraries)
+sketchbook_dir() {
+  local prefs="$HOME/Library/Processing/preferences.txt" path=""
+  if [[ -f "$prefs" ]]; then
+    path="$(sed -n 's/^sketchbook\.path[^=]*=//p' "$prefs" | tail -n 1)"
+  fi
+  echo "${path:-$HOME/Documents/Processing}"
+}
+
+missing_libraries() {
+  local libs_dir lib
+  libs_dir="$(sketchbook_dir)/libraries"
+  for lib in "${REQUIRED_LIBRARIES[@]}"; do
+    [[ -d "$libs_dir/$lib" ]] || echo "$lib"
+  done
+}
+
+ensure_sketch_file() {
+  if [[ ! -f "$SKETCH_FILE" ]]; then
+    [[ -f "$SAMPLE_SKETCH" ]] || fail "missing $SKETCH_FILE and no sample-sketch.txt to create it from."
+    cp "$SAMPLE_SKETCH" "$SKETCH_FILE"
+    log "Created src/sketch.pde from sample-sketch.txt"
+  fi
+}
+
+ensure_commander_ready() {
+  command -v node >/dev/null 2>&1 || fail "--commander needs node (see .node-version)."
+  command -v npm  >/dev/null 2>&1 || fail "--commander needs npm."
+  if [[ ! -d "$COMMANDER_DIR/node_modules" ]]; then
+    log "Installing commander dependencies (first run)..."
+    (cd "$COMMANDER_DIR" && npm ci --no-audit --no-fund)
+  fi
+}
+
+cmd_run() {
+  local sketch_args=() use_commander=0
+
+  while (($#)); do
+    case "$1" in
+      --display)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]] || fail "--display needs a number, e.g. --display 2"
+        sketch_args+=("--display=$2"); shift 2 ;;
+      --display=*)
+        [[ "${1#--display=}" =~ ^[0-9]+$ ]] || fail "--display needs a number, e.g. --display=2"
+        sketch_args+=("$1"); shift ;;
+      --commander) use_commander=1; sketch_args+=("$1"); shift ;;
+      --no-edit)   sketch_args+=("$1"); shift ;;
+      *) fail "unknown option for run: $1 (see ./oavp help)" ;;
+    esac
+  done
+
+  require_processing_java
+  ensure_sketch_file
+
+  local missing
+  missing="$(missing_libraries)"
+  if [[ -n "$missing" ]]; then
+    fail "missing Processing libraries: $(echo $missing). Install them via Sketch > Import Library (run ./oavp doctor)."
+  fi
+
+  ((use_commander)) && ensure_commander_ready
+
+  # Flags must come after --run, processing-java forwards them to the sketch.
+  local cmd=(processing-java "--sketch=$SKETCH_DIR" --run ${sketch_args[@]+"${sketch_args[@]}"})
+
+  if [[ "${OAVP_DRY_RUN:-}" == "1" ]]; then
+    echo "${cmd[*]}"
+    return 0
+  fi
+
+  log "Launching oavp..."
+  exec "${cmd[@]}"
+}
+
+cmd_build() {
+  require_processing_java
+  ensure_sketch_file
+
+  local out
+  out="$(mktemp -d "${TMPDIR:-/tmp}/oavp-build.XXXXXX")"
+  trap "rm -rf '$out'" EXIT
+
+  log "Compiling (headless)..."
+  processing-java "--sketch=$SKETCH_DIR" "--output=$out/build" --force --build
+  log "Build OK."
+}
+
+cmd_doctor() {
+  local problems=0
+  ok()   { echo "  ok       $*"; }
+  warn() { echo "  MISSING  $*"; problems=$((problems + 1)); }
+
+  echo "[ oavp ] Checking environment"
+
+  if command -v processing-java >/dev/null 2>&1; then
+    ok "processing-java ($(command -v processing-java))"
+  else
+    warn "processing-java (Processing IDE: Tools > Install \"processing-java\")"
+  fi
+
+  local libs_dir lib
+  libs_dir="$(sketchbook_dir)/libraries"
+  for lib in "${REQUIRED_LIBRARIES[@]}"; do
+    if [[ -d "$libs_dir/$lib" ]]; then ok "library $lib"; else warn "library $lib (Sketch > Import Library, looked in $libs_dir)"; fi
+  done
+
+  if [[ -f "$SKETCH_FILE" ]]; then
+    ok "src/sketch.pde"
+  else
+    warn "src/sketch.pde (./oavp run creates it from sample-sketch.txt)"
+  fi
+
+  echo "  -- optional, only needed for --commander --"
+  if command -v node >/dev/null 2>&1; then
+    local want="" have
+    [[ -f "$ROOT/.node-version" ]] && want="$(tr -d 'v \n' < "$ROOT/.node-version")"
+    have="$(node --version | tr -d 'v')"
+    if [[ -n "$want" && "${have%%.*}" != "${want%%.*}" ]]; then
+      echo "  note     node $have installed, .node-version asks for $want"
+    else
+      ok "node $have"
+    fi
+  else
+    echo "  note     node not found"
+  fi
+  if [[ -d "$COMMANDER_DIR/node_modules" ]]; then
+    ok "commander dependencies"
+  else
+    echo "  note     commander dependencies not installed (./oavp run --commander does it)"
+  fi
+
+  if ((problems)); then
+    echo "[ oavp ] $problems required item(s) missing."
+    return 1
+  fi
+  echo "[ oavp ] All required items present."
+}
+
+cmd_export() {
+  [[ -f "$ROOT/tools/scripts/configure-build.sh" ]] || fail \
+    "tools/scripts/configure-build.sh not found. Copy example-configure-build.sh and edit the paths."
+  require_processing_java
+  ensure_sketch_file
+  (cd "$ROOT/tools/scripts" && ./export-app.sh)
+}
+
+command_name="${1:-run}"
+[[ $# -gt 0 ]] && shift
+
+case "$command_name" in
+  run)             cmd_run "$@" ;;
+  build)           cmd_build ;;
+  doctor)          cmd_doctor ;;
+  export)          cmd_export ;;
+  help|-h|--help)  usage ;;
+  --*)             cmd_run "$command_name" "$@" ;; # ./oavp --display 2 == ./oavp run --display 2
+  *)               usage >&2; fail "unknown command: $command_name" ;;
+esac
