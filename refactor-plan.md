@@ -84,7 +84,9 @@ A root-level `./oavp` launcher:
 
 **Status (partial):**
 - Done: `--smooth=N` (default unchanged at 8), and per-stage and per-asset boot timings in the console.
-- Deferred until timings are collected: lazy asset loading (`src/data` currently only has two PNGs, so there is little to gain), building the GUI in parallel with loading (Ani, Minim and ControlP5 all register methods on the same `PApplet` from different threads, which is a race risk), the JVM CDS archive (`processing-java --run` can't pass JVM flags, so it would need the direct-JVM launch path from Phase 2), and the commander reconnect. The commander now only runs with `--commander` and already starts at the end of loading, so starting it earlier gains little.
+- Baseline from a real run (`./oavp run --display 2`, smooth 8): JVM to window about 1.1s, editor GUI build 837ms, loader about 390ms (mic open 207ms, image decode 92ms, websocket 64ms), first frame at about 2.36s since JVM start. A `--smooth 4` run was about 1.8s, but every stage was faster in that run (including ones smooth can't affect), so that is mostly warm caches and not proof of a smooth effect.
+- Done after that baseline: a background system-font scan started from `settings()` (`createFont` scans all system fonts on first use, which is the suspected cause of the slow GUI build), and the loader's GUI-independent stages now run while the main thread builds the editor GUI (a latch gates `runSketchSetup` and the editor). Both need to be confirmed with fresh timings.
+- Deferred until timings are collected: lazy asset loading (`src/data` currently only has two PNGs, so there is little to gain), the JVM CDS archive (`processing-java --run` can't pass JVM flags, so it would need the direct-JVM launch path from Phase 2), and the commander reconnect. The commander now only runs with `--commander` and already starts at the end of loading, so starting it earlier gains little.
 
 1. Lazy or opt-in asset autoload. A `.mov` is the likely worst case.
 2. Configurable `smooth()`.

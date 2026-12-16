@@ -39,6 +39,20 @@ void preloadSystemFonts() {
   }, "oavp-font-preload").start();
 }
 
+// Released once setupEditorGui() has finished. Anything that touches the editor
+// GUI (objects.add updates a GUI label, the editor constructor) must wait for it.
+final java.util.concurrent.CountDownLatch editorGuiReady = new java.util.concurrent.CountDownLatch(1);
+
+void awaitEditorGui() {
+  long start = System.currentTimeMillis();
+  try {
+    editorGuiReady.await();
+  } catch (InterruptedException e) {
+    Thread.currentThread().interrupt();
+  }
+  bootLog("waited " + (System.currentTimeMillis() - start) + "ms for editor gui");
+}
+
 boolean launchStateApplied = false;
 
 // Runs once, on the first frame drawn after loading completes (main thread).
@@ -69,6 +83,7 @@ void loadApplication() {
   autoloadAssets();
   bootLog("data assets");
 
+  awaitEditorGui();
   runSketchSetup();
   bootLog("sketch setup (sketch.pde)");
 

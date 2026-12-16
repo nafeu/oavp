@@ -99,12 +99,21 @@ void setup() {
   surface.setTitle("oavp");
   bootLog("window created");
 
+  // ControlP5 registers its Processing callbacks in its constructor, so create it
+  // before the loader thread starts. The loader then runs its GUI-independent
+  // stages while this thread builds the editor GUI (see awaitEditorGui in boot.pde).
   cp5 = new ControlP5(this);
-  setupEditorGui();
-  bootLog("editor gui built");
 
   println("[ oavp ] Initializing app...");
   thread("loadApplication");
+
+  try {
+    setupEditorGui();
+    bootLog("editor gui built");
+  } finally {
+    editorGuiReady.countDown();
+  }
+
   loop();
 }
 
