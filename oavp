@@ -22,6 +22,7 @@ Usage: ./oavp <command> [options]
 Commands:
   run [options]   Launch the sketch (default command)
   build           Compile only (headless check, no window)
+  headless [opts] Run the sketch in a Linux container with no display (see below)
   doctor          Check that everything oavp needs is installed
   export          Export a standalone macOS app (tools/scripts/export-app.sh)
   help            Show this message
@@ -31,14 +32,24 @@ Run options:
   --size WxH      Fixed-size window instead of fullscreen, e.g. 3840x2160 for a 4K export
   --smooth N      Anti-aliasing samples: 0 (off), 2, 3, 4 or 8 (default 8)
   --commander     Also launch the node commander (off by default)
+  --no-audio      Don't open the audio input (no mic prompt, analysis stays silent)
   --profile       Print per-frame timing (update/draw/editor) every 5s
   --no-edit       Start with the editor hidden (edit mode is on by default)
+
+Headless options (needs Docker, e.g. `brew install colima docker && colima start`):
+  --size WxH      Canvas size (default 1080x864)
+  --smooth N      Anti-aliasing samples (default 8; software rendering is faster with 2-4)
+  --detach        Run in the background (container name: oavp-headless)
+  --rebuild       Rebuild the image first
+  stop            ./oavp headless stop   (stop a detached container)
+  The sketch's websocket is published on localhost:6287, so the commander works unchanged.
 
 Examples:
   ./oavp
   ./oavp run --display 2 --commander
   ./oavp run --smooth 4
   ./oavp run --no-edit
+  ./oavp headless --size 3840x2160 --smooth 2 --detach
 
 Set OAVP_DRY_RUN=1 to print the processing-java command instead of running it.
 EOF
@@ -107,7 +118,7 @@ cmd_run() {
         [[ "${1#--size=}" =~ ^[0-9]+x[0-9]+$ ]] || fail "--size needs WxH, e.g. --size=3840x2160"
         sketch_args+=("$1"); shift ;;
       --commander) use_commander=1; sketch_args+=("$1"); shift ;;
-      --no-edit|--profile) sketch_args+=("$1"); shift ;;
+      --no-edit|--profile|--no-audio) sketch_args+=("$1"); shift ;;
       *) fail "unknown option for run: $1 (see ./oavp help)" ;;
     esac
   done
@@ -132,6 +143,76 @@ cmd_run() {
   fi
 
   log "Launching oavp..."
+  exec "${cmd[@]}"
+}
+
+HEADLESS_IMAGE="oavp-headless"
+HEADLESS_NAME="oavp-headless"
+
+cmd_headless() {
+  command -v docker >/dev/null 2>&1 || fail "docker not found (try: brew install colima docker && colima start)."
+  docker info >/dev/null 2>&1 || fail "the docker daemon isn't running (try: colima start)."
+
+  if [[ "${1:-}" == "stop" ]]; then
+    docker stop "$HEADLESS_NAME" >/dev/null 2>&1 && log "Stopped $HEADLESS_NAME." || log "$HEADLESS_NAME isn't running."
+    return 0
+  fi
+
+  local sketch_args=(--no-audio --no-edit) detach=0 rebuild=0 size="1080x864"
+
+  while (($#)); do
+    case "$1" in
+      --size)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+x[0-9]+$ ]] || fail "--size needs WxH, e.g. --size 3840x2160"
+        size="$2"; shift 2 ;;
+      --size=*)
+        [[ "${1#--size=}" =~ ^[0-9]+x[0-9]+$ ]] || fail "--size needs WxH, e.g. --size=3840x2160"
+        size="${1#--size=}"; shift ;;
+      --smooth)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]] || fail "--smooth needs a number, e.g. --smooth 2"
+        sketch_args+=("--smooth=$2"); shift 2 ;;
+      --smooth=*)
+        [[ "${1#--smooth=}" =~ ^[0-9]+$ ]] || fail "--smooth needs a number, e.g. --smooth=2"
+        sketch_args+=("$1"); shift ;;
+      --profile) sketch_args+=("$1"); shift ;;
+      --detach)  detach=1; shift ;;
+      --rebuild) rebuild=1; shift ;;
+      *) fail "unknown option for headless: $1 (see ./oavp help)" ;;
+    esac
+  done
+  sketch_args+=("--size=$size")
+
+  ensure_sketch_file
+  local missing
+  missing="$(missing_libraries)"
+  [[ -z "$missing" ]] || fail "missing Processing libraries: $(echo $missing) (run ./oavp doctor)."
+
+  if ((rebuild)) || ! docker image inspect "$HEADLESS_IMAGE" >/dev/null 2>&1; then
+    log "Building the $HEADLESS_IMAGE image (first run downloads Processing, ~250MB)..."
+    docker build -t "$HEADLESS_IMAGE" "$ROOT/docker"
+  fi
+
+  if docker ps --format '{{.Names}}' | grep -qx "$HEADLESS_NAME"; then
+    fail "$HEADLESS_NAME is already running (./oavp headless stop)."
+  fi
+
+  local run_args=(--rm --name "$HEADLESS_NAME" -p 6287:6287
+    -v "$ROOT:/work"
+    -v "$(sketchbook_dir)/libraries:/root/sketchbook/libraries:ro")
+  if ((detach)); then
+    run_args+=(-d)
+  elif [[ -t 0 && -t 1 ]]; then
+    run_args+=(-it)
+  fi
+
+  local cmd=(docker run "${run_args[@]}" "$HEADLESS_IMAGE" "${sketch_args[@]}")
+
+  if [[ "${OAVP_DRY_RUN:-}" == "1" ]]; then
+    echo "${cmd[*]}"
+    return 0
+  fi
+
+  log "Launching headless oavp (websocket on localhost:6287)..."
   exec "${cmd[@]}"
 }
 
@@ -213,6 +294,7 @@ command_name="${1:-run}"
 case "$command_name" in
   run)             cmd_run "$@" ;;
   build)           cmd_build ;;
+  headless)        cmd_headless "$@" ;;
   doctor)          cmd_doctor ;;
   export)          cmd_export ;;
   help|-h|--help)  usage ;;

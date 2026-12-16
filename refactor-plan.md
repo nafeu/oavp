@@ -121,6 +121,14 @@ Candidates:
 
 - The `Lyrics` object and all FiraCode font registration (`FONT_REGULAR`, `FONT_BOLD`, `FONT_THIN`, `FONT_SIZE`, `FONT_SCALE`, the `weight*()` methods and the three `createFont` calls). They never loaded on a clean install, and nothing used Bold or Thin. `OavpText` itself stays, using Processing's default font.
 
+## Headless / container runtime (spike branch)
+
+See `docker/README.md`. Summary: oavp runs headlessly in a Linux container (Xvfb + Mesa llvmpipe, Processing 4.4.10),
+the commander talks to it unchanged over a published port 6287, and screenshots come back through the commander's own code
+paths. Sketch changes it required: a silent-analysis fallback when there is no audio device (`--no-audio`), `Ani.to` calls
+routed through `OavpAni.java` (Processing 4.4's preprocessor rejects `.to(`), and screenshots captured before the editor
+overlay is drawn (previews no longer include the editor UI).
+
 ## Out of scope
 
 Converting the `.pde` tabs to `.java` classes (the old Phase 5). Possibly later, if oavp is ever made substantially more portable.
