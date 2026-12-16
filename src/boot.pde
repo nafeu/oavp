@@ -2,11 +2,16 @@
 // setup() via thread()) while draw() shows the loading screen.
 
 final long BOOT_START_MILLIS = System.currentTimeMillis();
-long bootLastMillis = BOOT_START_MILLIS;
 
-// Logs time since the previous boot stage and since JVM start (when available).
+// "+Nms" is measured per thread (main/animation thread vs loader thread), since
+// the two run concurrently and their stages would otherwise skew each other.
+final java.util.Map<String, Long> bootLastByThread = new java.util.concurrent.ConcurrentHashMap<String, Long>();
+
+// Logs time since this thread's previous boot stage and since JVM start (when available).
 void bootLog(String stage) {
   long now = System.currentTimeMillis();
+  Long last = bootLastByThread.put(Thread.currentThread().getName(), now);
+  long delta = now - (last == null ? BOOT_START_MILLIS : last);
   String sinceJvm = "";
   try {
     long jvmStart = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
@@ -14,8 +19,24 @@ void bootLog(String stage) {
   } catch (Throwable t) {
     // management module unavailable, skip the JVM-relative timing
   }
-  println("[ oavp ] boot: " + stage + " +" + (now - bootLastMillis) + "ms" + sinceJvm);
-  bootLastMillis = now;
+  println("[ oavp ] boot: " + stage + " +" + delta + "ms" + sinceJvm);
+}
+
+// Scanning the installed system fonts is slow (hundreds of ms) and is triggered by
+// the first createFont() call, which would otherwise block the editor GUI build.
+// Start it in the background as early as possible so it overlaps window creation.
+void preloadSystemFonts() {
+  new Thread(new Runnable() {
+    public void run() {
+      long start = System.currentTimeMillis();
+      try {
+        PFont.loadFonts();
+      } catch (Throwable t) {
+        // createFont() will just do the scan itself later
+      }
+      println("[ oavp ] boot: system fonts scanned in " + (System.currentTimeMillis() - start) + "ms (background)");
+    }
+  }, "oavp-font-preload").start();
 }
 
 boolean launchStateApplied = false;

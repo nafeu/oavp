@@ -44,7 +44,9 @@ color COLOR_GREEN = color(39, 174, 96);
 public void setupEditorGui() {
   framerate = cp5.addFrameRate().setInterval(10).setPosition(width - 20, height - 15).hide();
 
+  long fontStart = System.currentTimeMillis();
   cfModal = new ControlFont(createFont("Arial", 20));
+  println("[ oavp ]   gui font created in " + (System.currentTimeMillis() - fontStart) + "ms");
 
   editorToolbar = cp5.addButtonBar("editorToolbar")
      .setColorBackground(COLOR_BLACK)
