@@ -37,7 +37,7 @@ Run options:
   --no-edit       Start with the editor hidden (edit mode is on by default)
 
 Headless options (needs Docker, e.g. `brew install colima docker && colima start`):
-  --size WxH      Canvas size (default 1080x864)
+  --size WxH      Canvas size (default 1920x1080, 16:9)
   --smooth N      Anti-aliasing samples (default 8; software rendering is faster with 2-4)
   --detach        Run in the background (container name: oavp-headless)
   --rebuild       Rebuild the image first
@@ -158,7 +158,7 @@ cmd_headless() {
     return 0
   fi
 
-  local sketch_args=(--no-audio --no-edit) detach=0 rebuild=0 size="1080x864"
+  local sketch_args=(--no-audio --no-edit) detach=0 rebuild=0 size="1920x1080"
 
   while (($#)); do
     case "$1" in

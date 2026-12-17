@@ -73,7 +73,7 @@ brew install colima docker && colima start   # once; any Docker runtime works
 ```
 
 - The first run builds the `oavp-headless` image (it downloads Processing, about 250MB). Pass `--rebuild` to rebuild it.
-- Options: `--size WxH` (default 1080x864), `--smooth N` (default 8, 2 to 4 is faster with software rendering) and `--profile`.
+- Options: `--size WxH` (default 1920x1080, 16:9), `--smooth N` (default 8, 2 to 4 is faster with software rendering) and `--profile`.
 - The sketch runs with `--no-audio --no-edit`, so there's no editor overlay and the audio analysis stays silent.
 - The repo is mounted into the container and your Processing `libraries` folder is mounted read-only.
 - To drive it, start the commander on the host with `cd tools/commander && npm ci && npm start`, or run the protocol checks in `tools/commander/headless-checks/`. Both request screenshots from the container's sketch.

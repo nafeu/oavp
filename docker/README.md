@@ -23,6 +23,7 @@ cd tools/commander
 node headless-checks/screenshot.mjs /tmp/a.png                       # request a screenshot over the forwarded port
 node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a saved export with the commander's own helper
 node headless-checks/relay.mjs /tmp/c.png                            # commander Node relay (:3002) forwards the screenshot
+node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, must not crash
 ```
 
 ## What was proven (Apple M4 Pro, Colima aarch64 VM)
@@ -42,6 +43,13 @@ Software rendering speed on that machine, real scene (`10_sketch`), `--profile` 
 | 3840x2160 | 2 | ~10.6 fps |
 
 ## Things that bit us (and why the setup looks the way it does)
+
+- **Socket commands must run on the draw thread.** The websocket library calls `webSocketServerEvent` on a
+  Jetty thread. `regenerate`/`load`/etc. rebuild `objects` and touch ControlP5 while the draw thread is mid-frame
+  (`noLoop()` doesn't stop a running frame), which threw `ConcurrentModificationException` and shut the sketch
+  down after a few clicks of Regenerate. Commands are now queued and applied at the start of the next frame
+  (`runPendingSocketCommands` in `src/websockets.pde`). `headless-checks/regenerate.mjs` reproduces the crash on
+  the old code (the socket dies after ~5 commands).
 
 - **Processing must be 4.4+.** 4.2/4.3 bundle JOGL 2.4, which segfaults (`glXQueryDrawable` via a null
   function pointer) while creating its first GLX context against Mesa 25. 4.4+ bundles JOGL 2.5, which works.

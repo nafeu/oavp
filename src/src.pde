@@ -133,6 +133,7 @@ void draw() {
 
   try {
     onFirstLoadedFrame();
+    runPendingSocketCommands();
 
     long t = profileNow();
     editor.handleKeyInputs();

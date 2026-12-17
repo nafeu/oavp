@@ -2,7 +2,7 @@ import java.util.Base64;
 import java.io.File;
 
 // Flag to indicate when a screenshot should be captured (must be done on main thread)
-boolean shouldCaptureScreenshot = false;
+volatile boolean shouldCaptureScreenshot = false;
 
 // Encodes an image as PNG bytes in memory (no temp file).
 byte[] encodePng(PImage image) throws IOException {
@@ -38,37 +38,62 @@ void queueScreenshot() {
   shouldCaptureScreenshot = true;
 }
 
+// Commands arrive on a Jetty thread, but they rebuild objects and touch the editor and ControlP5,
+// all of which the draw thread is using. noLoop() doesn't stop a frame that's already running, so
+// commands are queued here and applied on the draw thread at the start of the next frame.
+final java.util.concurrent.ConcurrentLinkedQueue<JSONObject> pendingSocketCommands =
+  new java.util.concurrent.ConcurrentLinkedQueue<JSONObject>();
+
 void webSocketServerEvent(String msg) {
   JSONObject message = parseJSONObject(msg);
+
+  if (message == null || message.getString("command") == null) {
+    println("[ oavp ] Ignoring malformed socket message");
+    return;
+  }
+
   String command = message.getString("command");
 
   if (command.equals("ping")) {
     return;
   }
 
-  if (!command.equals("ping")) {
-    println("[ oavp ] Socket command received: " + command);
+  println("[ oavp ] Socket command received: " + command);
+  pendingSocketCommands.add(message);
+}
+
+// Runs on the draw thread, before the frame is updated.
+void runPendingSocketCommands() {
+  JSONObject message;
+
+  while ((message = pendingSocketCommands.poll()) != null) {
+    try {
+      handleSocketCommand(message);
+    } catch (Exception e) {
+      println("[ oavp ] Error handling socket command: " + message.getString("command"));
+      debugError(e);
+    }
   }
+}
+
+void handleSocketCommand(JSONObject message) {
+  String command = message.getString("command");
 
   if (command.equals("write-objects")) {
     JSONArray receivedOavpObjects = message.getJSONArray("objects");
 
-    noLoop();
     objects.removeAll();
     objects.resetBackground();
     objects.resetCamera();
     handleReceivedOavpObjects(receivedOavpObjects);
-    loop();
     queueScreenshot();
   }
 
   else if (command.equals("reset")) {
-    noLoop();
     objects.removeAll();
     objects.resetBackground();
     objects.resetCamera();
     resetPaletteToDefaults();
-    loop();
     queueScreenshot();
   }
 
@@ -92,24 +117,20 @@ void webSocketServerEvent(String msg) {
     JSONArray receivedOavpObjects = message.getJSONArray("objects");
     int seed = message.getInt("seed");
 
-    noLoop();
     objects.removeAll();
     setSketchSeed(seed);
     handleReceivedOavpObjects(receivedOavpObjects);
     randomizePalette();
     randomizeAllColors();
-    loop();
     queueScreenshot();
   }
 
   else if (command.equals("sandbox")) {
     JSONArray receivedOavpObjects = message.getJSONArray("objects");
 
-    noLoop();
     objects.removeAll("sandbox");
     handleReceivedOavpObjects(receivedOavpObjects);
     randomizeAllColors();
-    loop();
     queueScreenshot();
   }
 
@@ -119,7 +140,6 @@ void webSocketServerEvent(String msg) {
     JSONObject colors = message.getJSONObject("colors");
     String paletteArrayString = message.getString("paletteArrayString");
 
-    noLoop();
     println("[ oavp ] Removing all objects...");
     objects.removeAll();
     println("[ oavp ] Setting seed value...");
@@ -133,7 +153,6 @@ void webSocketServerEvent(String msg) {
     editor.setAccentD(colors.getInt("accentD"));
     println("[ oavp ] Inserting new objects...");
     handleReceivedOavpObjects(receivedOavpObjects);
-    loop();
     queueScreenshot();
   }
 
@@ -141,12 +160,10 @@ void webSocketServerEvent(String msg) {
     JSONArray receivedReseedObjects = message.getJSONArray("reseedObjects");
     int seed = message.getInt("seed");
 
-    noLoop();
     println("[ oavp ] Setting seed value...");
     setSketchSeed(seed);
     println("[ oavp ] Updating existing objects with reseed values...");
     handleReceivedReseedObjects(receivedReseedObjects);
-    loop();
     queueScreenshot();
   }
 

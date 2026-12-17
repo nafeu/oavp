@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the oavp sketch in /work/src on a virtual display. Extra arguments are passed to the sketch
-# (e.g. --size=1080x864 --smooth=2 --no-edit).
+# (e.g. --size=1920x1080 --smooth=2 --no-edit).
 set -e
 ulimit -c 0   # a JVM crash would otherwise drop a ~1GB core file into the mounted repo
 
