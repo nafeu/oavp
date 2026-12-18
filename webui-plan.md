@@ -115,9 +115,8 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
   Not done / notes: `size` must match the sketch's window (a job reports the mismatch; it can't resize, so 4K means
   starting oavp at 4K); a render replaces the scene (nothing is restored afterwards); a shape whose creation opens a
   modal fails the job instead of hanging; the container still gets the repo mounted at `/work`, so `renders/` is
-  `/work/renders` (the dedicated mount comes with phase 6); the image rebuild with ffmpeg stalled on the registry, so
-  I verified with ffmpeg installed into the container and committed (the Dockerfile has the real change, not yet
-  built from scratch); waifu2x print sizes weren't run (the binary exists on the Mac, the check skips it).
+  `/work/renders` (the dedicated mount comes with phase 6); the first two image builds stalled on the registry lookup; a retry built the image from the Dockerfile and
+  the checks pass on it (ffmpeg 6.1.1); waifu2x print sizes weren't run (the binary exists on the Mac, the check skips it).
   The pause lengths (30 ms / 500 ms / 1250 ms / 5 s) became 1 / 15 / 38 / 150 frames at 30 fps, so timelapses should
   look like the old ones; the b-roll is 10 s per preset at 60 fps as before, but from reading the old generated code it
   recorded about 599 frames per preset (not measured) and this one records 600.

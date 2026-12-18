@@ -55,7 +55,7 @@ Software rendering speed on that machine, real scene (`10_sketch`), `--profile` 
   and the sketch then logs "Ignoring malformed socket message"). Render steps are therefore sent in pieces
   (`render-steps`, see `src/render.pde`). Anything else that can get big must do the same.
 - **ffmpeg is in the image** (`apt install ffmpeg`, for render jobs). If `docker build` stalls on "load metadata for
-  docker.io/library/ubuntu:24.04" and ends with `DeadlineExceeded`, it's the registry lookup, not the Dockerfile: retry,
+  docker.io/library/ubuntu:24.04" and ends with `DeadlineExceeded`, it's the registry lookup, not the Dockerfile (a retry later worked): retry,
   or `docker exec oavp-headless apt-get install -y ffmpeg` and `docker commit` as a stopgap.
 
 - **A failing command used to shut the whole sketch down.** `debugError()` prints an exception and then calls
