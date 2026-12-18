@@ -40,7 +40,7 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
 Browser ──ws://localhost:6287──▶ sketch            (commands, direct)
 Browser ──ws://localhost:3002──▶ node relay ◀──ws── sketch  (screenshots, relayed)
 Browser ──http://localhost:3001─▶ node (express)   (UI + /api/*)
-node    ◀── fs.watch on tools/commander/* ── sketch writes files there
+node    ◀── fs.watch on tools/webui/* ── sketch writes files there
 ```
 
 ### File-based hand-offs (the tech debt)
@@ -275,7 +275,7 @@ instead of only the terminal.
 The goal is "less hacky", not a rewrite into a framework.
 
 - **`config.mjs`**: one place for ports, host, sketch URL, data dir and timeouts, from env vars and CLI flags.
-  Replaces cwd-relative paths like `"./"`, `"../../exports"` (which break unless node starts in `tools/commander`).
+  Replaces cwd-relative paths like `"./"`, `"../../exports"` (which break unless node starts in `tools/webui`).
 - **`SketchClient`** (an `EventEmitter`): connect with reconnect and backoff, `request(type, params, {timeout})`
   returning a promise, and `status` events (`connecting`, `ready`, `closed`). Replaces the module-global `ws` that
   is passed around and never reconnects.

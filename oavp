@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKETCH_DIR="$ROOT/src"
 SKETCH_FILE="$SKETCH_DIR/sketch.pde"
 SAMPLE_SKETCH="$ROOT/sample-sketch.txt"
-COMMANDER_DIR="$ROOT/tools/commander"
+WEBUI_DIR="$ROOT/tools/webui"
 REQUIRED_LIBRARIES=(Ani minim controlP5 video webSockets)
 
 log()  { echo "[ oavp ] $*"; }
@@ -88,9 +88,9 @@ ensure_sketch_file() {
 ensure_commander_ready() {
   command -v node >/dev/null 2>&1 || fail "--commander needs node (see .node-version)."
   command -v npm  >/dev/null 2>&1 || fail "--commander needs npm."
-  if [[ ! -d "$COMMANDER_DIR/node_modules" ]]; then
+  if [[ ! -d "$WEBUI_DIR/node_modules" ]]; then
     log "Installing commander dependencies (first run)..."
-    (cd "$COMMANDER_DIR" && npm ci --no-audit --no-fund)
+    (cd "$WEBUI_DIR" && npm ci --no-audit --no-fund)
   fi
 }
 
@@ -267,7 +267,7 @@ cmd_doctor() {
   else
     echo "  note     node not found"
   fi
-  if [[ -d "$COMMANDER_DIR/node_modules" ]]; then
+  if [[ -d "$WEBUI_DIR/node_modules" ]]; then
     ok "commander dependencies"
   else
     echo "  note     commander dependencies not installed (./oavp run --commander does it)"

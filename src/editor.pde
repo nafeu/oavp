@@ -304,7 +304,7 @@ public class OavpEditor {
     String paletteArrayString = palette.getFormattedPaletteString(colorPaletteIndex);
 
     saveStrings(
-      sketchPath("../tools/commander/export.txt"),
+      sketchPath("../tools/webui/export.txt"),
       new String[] {
         "//DATE:" + date,
         "//PALETTE:" + paletteArrayString,
@@ -324,7 +324,7 @@ public class OavpEditor {
         "void drawSketch() {}",
       }
     );
-    save(sketchPath("../tools/commander/export.png"));
+    save(sketchPath("../tools/webui/export.png"));
   }
 
   public void switchTool(int toolId) {

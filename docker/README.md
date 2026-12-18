@@ -11,15 +11,15 @@ brew install colima docker && colima start      # any Docker runtime works
 ./oavp headless stop
 ```
 
-The repo is mounted at `/work` (the sketch writes `../tools/commander/export.txt` etc.) and your Processing
+The repo is mounted at `/work` (the sketch writes `../tools/webui/export.txt` etc.) and your Processing
 sketchbook `libraries/` folder is mounted read-only, so nothing is baked into the image except Processing.
 
 ## Checks
 
-With a headless container running (`tools/commander` needs `npm ci` once):
+With a headless container running (`tools/webui` needs `npm ci` once):
 
 ```
-cd tools/commander
+cd tools/webui
 node headless-checks/screenshot.mjs /tmp/a.png                       # request a screenshot over the forwarded port
 node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a saved export with the commander's own helper
 node headless-checks/relay.mjs /tmp/c.png                            # commander Node relay (:3002) forwards the screenshot

@@ -285,7 +285,7 @@ public class OavpObjectManager {
     clipboard.setContents(stringSelection, null);
 
     String[] lines = objectData.toString().split("\n");
-    saveStrings(sketchPath("") + "../tools/commander/target.txt", lines);
+    saveStrings(sketchPath("") + "../tools/webui/target.txt", lines);
 
     return objectData.toString();
   }
@@ -347,7 +347,7 @@ public class OavpObjectManager {
     clipboard.setContents(stringSelection, null);
 
     String[] lines = objectData.toString().split("\n");
-    saveStrings(sketchPath("") + "../tools/commander/target.txt", lines);
+    saveStrings(sketchPath("") + "../tools/webui/target.txt", lines);
 
     return objectData.toString();
   }

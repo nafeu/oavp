@@ -21,12 +21,12 @@ Constraint: stay inside what the Processing (PDE) environment allows. No convers
 - `src.pde` (~600 lines) mixed imports, globals, `setup`/`draw`, the video-render path, boot, key handling, default entities, camera and background, and the Node server lifecycle.
 - `src.pde` must keep its name. The sketch folder is `src`, and Processing requires the main tab to match.
 - `loadApplication` held `synchronized(this)` during a `delay(500)`, and `draw()` is `synchronized`, so the UI froze for 500ms on purpose.
-- Node started only after loading finished, and the commander's websocket client (`tools/commander/index.mjs`) has no reconnect. Starting Node earlier needs a reconnect first.
+- Node started only after loading finished, and the commander's websocket client (`tools/webui/index.mjs`) has no reconnect. Starting Node earlier needs a reconnect first.
 - Boot also creates three 64pt fonts, builds the whole ControlP5 GUI, autoloads every `.png/.jpg/.svg/.mov` in `src/data`, and runs `smooth(8)` on a fullscreen P3D window.
 - `processing-java --run` starts a JVM for the Commander, then preprocesses and compiles, then starts a second JVM for the sketch.
 - The default-entity list was duplicated in `setupPreSketchDefaults` and `setGlobalDurations`.
 - `isInitializing` and `loadingDelay` were dead or wasteful state.
-- Nothing in `tools/commander` depends on the `DISPLAY_SETTINGS_START/END` comment markers in `src.pde`.
+- Nothing in `tools/webui` depends on the `DISPLAY_SETTINGS_START/END` comment markers in `src.pde`.
 
 ---
 
@@ -73,7 +73,7 @@ A root-level `./oavp` launcher:
 - `./oavp export` wraps `tools/scripts/export-app.sh`.
 - First-run checks:
   - Create `src/sketch.pde` from `sample-sketch.txt` if it is missing.
-  - Run `npm ci` in `tools/commander` if `node_modules` is missing and `--commander` is used.
+  - Run `npm ci` in `tools/webui` if `node_modules` is missing and `--commander` is used.
   - Check that `processing-java` and the libraries exist.
 - Update the README to use the new commands.
 - Fast path (optional, measured before it is kept):

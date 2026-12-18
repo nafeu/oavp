@@ -1,4 +1,4 @@
-// Lifecycle of the optional node commander (tools/commander).
+// Lifecycle of the optional node commander (tools/webui).
 
 Process nodeServerProcess;
 
@@ -6,7 +6,7 @@ void startNodeServer() {
   try {
     println("[ oavp ] Starting Node.js server...");
     ProcessBuilder pb = new ProcessBuilder("node", "index.mjs");
-    pb.directory(new File(sketchPath("../tools/commander")));
+    pb.directory(new File(sketchPath("../tools/webui")));
     pb.redirectErrorStream(true);
     nodeServerProcess = pb.start();
 

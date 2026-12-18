@@ -35,7 +35,7 @@ ENV XVFB_SCREEN=1920x1080x24
 COPY entrypoint.sh /usr/local/bin/oavp-headless
 RUN chmod +x /usr/local/bin/oavp-headless
 
-# The repo is mounted at /work (the sketch writes ../tools/commander/* relative to src/).
+# The repo is mounted at /work (the sketch writes ../tools/webui/* relative to src/).
 WORKDIR /work
 EXPOSE 6287
 # tini as PID 1: xvfb-run waits for a SIGUSR1 from Xvfb that PID 1 would drop, and it forwards

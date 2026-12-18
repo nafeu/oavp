@@ -59,7 +59,7 @@ The commander is a node app (see `.node-version`) that talks to the sketch over 
 ./oavp run --commander          # starts the sketch and the commander together
 ```
 
-The first run installs its npm dependencies. The UI is served at `http://localhost:3001`. You can also start it by hand with `cd tools/commander && npm ci && npm start`.
+The first run installs its npm dependencies. The UI is served at `http://localhost:3001`. You can also start it by hand with `cd tools/webui && npm ci && npm start`.
 
 ## Headless mode (no display)
 
@@ -76,7 +76,7 @@ brew install colima docker && colima start   # once; any Docker runtime works
 - Options: `--size WxH` (default 1920x1080, 16:9), `--smooth N` (default 8, 2 to 4 is faster with software rendering) and `--profile`.
 - The sketch runs with `--no-audio --no-edit`, so there's no editor overlay and the audio analysis stays silent.
 - The repo is mounted into the container and your Processing `libraries` folder is mounted read-only.
-- To drive it, start the commander on the host with `cd tools/commander && npm ci && npm start`, or run the protocol checks in `tools/commander/headless-checks/`. Both request screenshots from the container's sketch.
+- To drive it, start the commander on the host with `cd tools/webui && npm ci && npm start`, or run the protocol checks in `tools/webui/headless-checks/`. Both request screenshots from the container's sketch.
 - Software rendering is much slower than a GPU. On an Apple M4 Pro, a real scene ran at about 28 fps at 1080x864 (smoothing 8) and about 11 fps at 3840x2160 (smoothing 2). That's plenty for static exports and slow for heavy 3D animation.
 - The commander's browser UI hasn't been tested against the container. Its URLs are hardcoded to `localhost`.
 
