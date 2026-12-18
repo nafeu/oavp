@@ -91,6 +91,7 @@ void loadApplication() {
   bootLog("editor");
   startWebsocketServer();
   bootLog("websocket server");
+  setupIdleBehaviour();
   setupSketchPostEditor();
 
   if (hasFlag(FLAG_WEBUI)) {

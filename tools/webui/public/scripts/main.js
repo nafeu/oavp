@@ -25,6 +25,18 @@ const setStatus = (id, text) => {
   if (element) element.textContent = text;
 };
 
+// With --supervise the webui wakes the headless sketch when a page opens and puts it to sleep when nobody is around.
+function showSupervisorStatus({ state, message }) {
+  setStatus('#supervisor-status', `[ supervisor ] ${message}`);
+
+  const controls = $('#supervisor-controls');
+  if (!controls) return;
+
+  controls.hidden = false;
+  $('#supervisor-wake').disabled = state === 'starting' || state === 'running' || state === 'stopping';
+  $('#supervisor-sleep').disabled = state !== 'running';
+}
+
 function connectUiSocket() {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
 
@@ -60,6 +72,8 @@ function connectUiSocket() {
       if (button) button.textContent = 'Package';
       isLoading = false;
       logResponse('PACKAGE', receivedData.ok ? `done, ${receivedData.packageDir}` : `failed (${receivedData.error})`);
+    } else if (receivedData.type === 'supervisor-status') {
+      showSupervisorStatus(receivedData);
     } else if (receivedData.type === 'sketch-status') {
       setStatus(
         '#sketch-socket',
@@ -84,10 +98,14 @@ function connectUiSocket() {
   uiSocket.addEventListener('close', () => {
     setStatus('#webui-socket', '[ webui ] WebSocket connection closed, reconnecting...');
     setStatus('#sketch-socket', '');
+    setStatus('#supervisor-status', '');
     setTimeout(connectUiSocket, uiSocketRetryMs);
     uiSocketRetryMs = Math.min(uiSocketRetryMs * 2, 5000);
   });
 }
+
+$('#supervisor-wake')?.addEventListener('click', () => uiSocket?.send(JSON.stringify({ command: 'wake' })));
+$('#supervisor-sleep')?.addEventListener('click', () => uiSocket?.send(JSON.stringify({ command: 'sleep' })));
 
 connectUiSocket();
 

@@ -75,6 +75,7 @@ JSONObject buildState() {
   state.setFloat("fps", frameRate);
   state.setInt("seed", SEED);
   state.setBoolean("rendering", isRendering());
+  state.setBoolean("paused", idlePaused);
   if (isRendering()) {
     state.setString("renderId", renderJob.id);
   }

@@ -65,7 +65,7 @@ WebsocketServer server;
 
 // Lifecycle state. `loaded` is written by the loader thread and read by draw().
 volatile boolean loaded = false;
-boolean shouldExit = false;
+volatile boolean shouldExit = false;
 
 // Rendering state (render jobs are in render.pde)
 int SCALE_FACTOR = 1;
@@ -131,6 +131,7 @@ void draw() {
   try {
     onFirstLoadedFrame();
     runPendingSocketCommands();
+    announceResume();
     runRenderJobBeforeFrame();
 
     long t = profileNow();
@@ -153,6 +154,7 @@ void draw() {
     runPendingFrameTasks();
     profileLap(PROFILE_EDITOR, t);
     profileFrameDone();
+    checkSoftIdle();
   } catch (Exception e) {
     fatal("draw loop", e);
   }

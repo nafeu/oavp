@@ -1,0 +1,14 @@
+# The headless image with the sketch and its libraries baked in, so the container needs nothing from the repo at
+# runtime but a folder to write renders to. Built by `./oavp headless --sealed` (the build context is assembled
+# there: src/ and the Processing libraries from your sketchbook).
+ARG BASE=oavp-headless
+FROM ${BASE}
+
+COPY src /opt/oavp/src
+COPY libraries /root/sketchbook/libraries
+
+ARG SRC_HASH=unknown
+LABEL oavp.src="${SRC_HASH}"
+
+ENV OAVP_SRC=/opt/oavp/src
+ENV OAVP_RENDERS_DIR=/renders

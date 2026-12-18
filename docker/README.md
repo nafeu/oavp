@@ -11,8 +11,18 @@ brew install colima docker && colima start      # any Docker runtime works
 ./oavp headless stop
 ```
 
-The repo is mounted at `/work` (exports are sent over the websocket and saved by the webui, not written by the sketch) and your Processing
+By default the repo is mounted at `/work` (exports are sent over the websocket and saved by the webui, not written by the sketch) and your Processing
 sketchbook `libraries/` folder is mounted read-only, so nothing is baked into the image except Processing.
+
+`./oavp headless --sealed` runs `oavp-headless-sealed` instead (`Dockerfile.sealed`, built `FROM oavp-headless`): `src/` and the
+required libraries are copied in, `OAVP_SRC` points the entrypoint at them, the websocket token goes in with `-e OAVP_SKETCH_TOKEN`
+(visible to `docker inspect` on that machine) and the only mount is `renders/` at `/renders` (`OAVP_RENDERS_DIR`). The image is
+rebuilt when a hash of `src/` differs from its `oavp.src` label; after changing a library or `docker/entrypoint.sh` use `--rebuild`
+(which also rebuilds the base image).
+
+Resource limits and idle behaviour (all in `./oavp headless --help`): `--memory`/`--cpus`/`--heap`, the sketch's soft idle
+(`--idle-pause`, `src/idle.pde`) and its dead-man switch (`--idle-exit`). The webui's hard idle (`docker stop` when no page is connected) is
+`./oavp webui --supervise`, see `tools/webui/services/supervisor`.
 
 ## Checks
 
@@ -26,8 +36,17 @@ node headless-checks/webui.mjs /tmp/c.png                            # needs `./
 node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, each must get an ok result
 node headless-checks/export.mjs                                      # load every saved sketch, export it back and compare (saved into a temp dir, not exports/)
 node headless-checks/render.mjs                                      # render jobs: golden rebuild, busy, cancel, recording (ffprobe), a whole package
+node headless-checks/idle.mjs                                        # start with `./oavp headless --detach --idle-pause 5 --idle-exit 25`: soft pause (CPU), wake, dead-man exit
+node headless-checks/supervise.mjs                                   # with `./oavp webui --supervise --idle-stop 20` and no container: a page wakes it, leaving stops it
 node headless-checks/protocol.mjs                                    # hello, state, results with ids, tagged screenshots, pong, errors
 ```
+
+## Things that bit us (idle)
+
+- `noLoop()` alone doesn't idle the sketch: Processing's GL surface still presents a frame on every animator tick, which on llvmpipe
+  cost 140% of a core at 1080p while "paused". The sketch also calls `surface.pauseThread()` (and `resumeThread()` on wake), which
+  brought the paused container to ~1.5% CPU.
+- Pings aren't activity (the webui pings every second), otherwise nothing would ever go idle; they do feed the dead-man switch.
 
 ## What was proven (Apple M4 Pro, Colima aarch64 VM)
 

@@ -41,6 +41,12 @@ Run options:
 Headless options (needs Docker, e.g. `brew install colima docker && colima start`):
   --size WxH      Canvas size (default 1920x1080, 16:9)
   --smooth N      Anti-aliasing samples (default 8; software rendering is faster with 2-4)
+  --memory SIZE   Container memory cap, also the swap cap (default 3g, or OAVP_HEADLESS_MEMORY)
+  --cpus N        Container CPU cap (default 2, or OAVP_HEADLESS_CPUS)
+  --heap SIZE     JVM max heap inside the container (default 2g, or OAVP_HEADLESS_HEAP)
+  --idle-pause S  Stop drawing after S seconds without commands, 0 = never (default 60, or OAVP_IDLE_PAUSE)
+  --idle-exit S   Exit after S seconds without hearing from the webui, 0 = never (default 300, or OAVP_IDLE_EXIT)
+  --sealed        Bake the sketch into the image and mount only renders/ (no repo in the container; rebuilds when src/ changes)
   --detach        Run in the background (container name: oavp-headless)
   --rebuild       Rebuild the image first
   stop            ./oavp headless stop   (stop a detached container)
@@ -50,6 +56,9 @@ Webui options (the web app; it connects to the sketch, retrying until it is up):
   --port N        Port to serve on (default 3001, or OAVP_WEBUI_PORT)
   --host H        Address to bind (default 127.0.0.1, or OAVP_WEBUI_HOST)
   --sketch-url U  Sketch websocket (default ws://127.0.0.1:6287/commands, or OAVP_SKETCH_URL)
+  --supervise     Own the headless container: start it when a page opens, stop it when nobody is connected
+  --idle-stop S   With --supervise, seconds without a page before the container is stopped (default 600)
+  --headless-args "..."  With --supervise, options for `./oavp headless` (e.g. "--size 3840x2160 --smooth 2")
 
 Examples:
   ./oavp
@@ -165,6 +174,32 @@ cmd_run() {
 
 HEADLESS_IMAGE="oavp-headless"
 HEADLESS_NAME="oavp-headless"
+HEADLESS_SEALED_IMAGE="oavp-headless-sealed"
+
+# Builds (when the sketch changed) the image with src/ and the libraries baked in, see docker/Dockerfile.sealed.
+build_sealed_image() {
+  local force="$1" hash built ctx lib
+  hash="$(cd "$ROOT" && find src -type f -not -path 'src/screenshots/*' -not -path 'src/build-tmp/*' -print0 \
+    | sort -z | xargs -0 shasum | shasum | cut -c1-16)"
+  built="$(docker image inspect "$HEADLESS_SEALED_IMAGE" --format '{{index .Config.Labels "oavp.src"}}' 2>/dev/null || true)"
+
+  if [[ "$force" != "1" && "$built" == "$hash" ]]; then
+    return 0
+  fi
+
+  [[ "${OAVP_DRY_RUN:-}" == "1" ]] && { echo "(would build $HEADLESS_SEALED_IMAGE for src $hash)"; return 0; }
+
+  log "Building $HEADLESS_SEALED_IMAGE (the sketch changed, or the image is missing)..."
+  ctx="$(mktemp -d "${TMPDIR:-/tmp}/oavp-sealed.XXXXXX")"
+  mkdir -p "$ctx/libraries"
+  tar -C "$ROOT" --exclude=src/screenshots --exclude=src/build-tmp -cf - src | tar -C "$ctx" -xf -
+  for lib in "${REQUIRED_LIBRARIES[@]}"; do
+    cp -R "$(sketchbook_dir)/libraries/$lib" "$ctx/libraries/$lib"
+  done
+  docker build -f "$ROOT/docker/Dockerfile.sealed" --build-arg "SRC_HASH=$hash" -t "$HEADLESS_SEALED_IMAGE" "$ctx" \
+    || { rm -rf "$ctx"; fail "building $HEADLESS_SEALED_IMAGE failed."; }
+  rm -rf "$ctx"
+}
 
 cmd_headless() {
   command -v docker >/dev/null 2>&1 || fail "docker not found (try: brew install colima docker && colima start)."
@@ -175,7 +210,10 @@ cmd_headless() {
     return 0
   fi
 
-  local sketch_args=(--no-audio --no-edit) detach=0 rebuild=0 size="1920x1080"
+  local sketch_args=(--no-audio --no-edit) detach=0 rebuild=0 sealed=0 size="1920x1080"
+  # Unattended defaults: a bounded container that pauses when idle and exits if the webui disappears (0 turns one off).
+  local memory="${OAVP_HEADLESS_MEMORY:-3g}" cpus="${OAVP_HEADLESS_CPUS:-2}" heap="${OAVP_HEADLESS_HEAP:-2g}"
+  local idle_pause="${OAVP_IDLE_PAUSE:-60}" idle_exit="${OAVP_IDLE_EXIT:-300}"
 
   while (($#)); do
     case "$1" in
@@ -191,13 +229,31 @@ cmd_headless() {
       --smooth=*)
         [[ "${1#--smooth=}" =~ ^[0-9]+$ ]] || fail "--smooth needs a number, e.g. --smooth=2"
         sketch_args+=("$1"); shift ;;
+      --memory)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+[kmg]$ ]] || fail "--memory needs a size like 3g or 2048m"
+        memory="$2"; shift 2 ;;
+      --cpus)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+(\.[0-9]+)?$ ]] || fail "--cpus needs a number, e.g. --cpus 2"
+        cpus="$2"; shift 2 ;;
+      --heap)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+[kmg]$ ]] || fail "--heap needs a size like 2g or 1536m"
+        heap="$2"; shift 2 ;;
+      --idle-pause)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]] || fail "--idle-pause needs seconds, e.g. --idle-pause 60 (0 turns it off)"
+        idle_pause="$2"; shift 2 ;;
+      --idle-exit)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]] || fail "--idle-exit needs seconds, e.g. --idle-exit 300 (0 turns it off)"
+        idle_exit="$2"; shift 2 ;;
       --profile) sketch_args+=("$1"); shift ;;
+      --sealed)  sealed=1; shift ;;
       --detach)  detach=1; shift ;;
       --rebuild) rebuild=1; shift ;;
       *) fail "unknown option for headless: $1 (see ./oavp help)" ;;
     esac
   done
   sketch_args+=("--size=$size")
+  ((idle_pause > 0)) && sketch_args+=("--idle-pause=$idle_pause")
+  ((idle_exit > 0)) && sketch_args+=("--idle-exit=$idle_exit")
 
   ensure_sketch_file
   ensure_token
@@ -214,16 +270,29 @@ cmd_headless() {
     fail "$HEADLESS_NAME is already running (./oavp headless stop)."
   fi
 
+  # --memory-swap equal to --memory: no swapping, a leak ends in an OOM kill (and the next start is clean).
   local run_args=(--rm --name "$HEADLESS_NAME" -p 127.0.0.1:6287:6287
-    -v "$ROOT:/work"
-    -v "$(sketchbook_dir)/libraries:/root/sketchbook/libraries:ro")
+    --memory "$memory" --memory-swap "$memory" --cpus "$cpus"
+    -e "JAVA_TOOL_OPTIONS=-Xmx$heap")
+  local image="$HEADLESS_IMAGE"
+
+  if ((sealed)); then
+    # Nothing of the repo is mounted: the sketch and libraries are in the image, only renders/ is shared.
+    image="$HEADLESS_SEALED_IMAGE"
+    build_sealed_image "$rebuild"
+    mkdir -p "$ROOT/renders"
+    run_args+=(-e "OAVP_SKETCH_TOKEN=$(head -n 1 "$TOKEN_FILE" | tr -d '[:space:]')" -v "$ROOT/renders:/renders")
+  else
+    run_args+=(-v "$ROOT:/work" -v "$(sketchbook_dir)/libraries:/root/sketchbook/libraries:ro")
+  fi
+
   if ((detach)); then
     run_args+=(-d)
   elif [[ -t 0 && -t 1 ]]; then
     run_args+=(-it)
   fi
 
-  local cmd=(docker run "${run_args[@]}" "$HEADLESS_IMAGE" "${sketch_args[@]}")
+  local cmd=(docker run "${run_args[@]}" "$image" "${sketch_args[@]}")
 
   if [[ "${OAVP_DRY_RUN:-}" == "1" ]]; then
     echo "${cmd[*]}"
@@ -253,6 +322,13 @@ cmd_webui() {
       --sketch-url=*)
         [[ "${1#--sketch-url=}" =~ ^wss?:// ]] || fail "--sketch-url needs a websocket url, e.g. ws://127.0.0.1:6287/commands"
         export OAVP_SKETCH_URL="${1#--sketch-url=}"; shift ;;
+      --supervise) export OAVP_SUPERVISE=1; shift ;;
+      --idle-stop)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+$ && "$2" -gt 0 ]] || fail "--idle-stop needs seconds, e.g. --idle-stop 600"
+        export OAVP_IDLE_STOP="$2"; shift 2 ;;
+      --headless-args)
+        [[ $# -ge 2 ]] || fail "--headless-args needs a quoted list, e.g. --headless-args \"--size 3840x2160 --smooth 2\""
+        export OAVP_SUPERVISE_ARGS="$2"; shift 2 ;;
       *) fail "unknown option for webui: $1 (see ./oavp help)" ;;
     esac
   done

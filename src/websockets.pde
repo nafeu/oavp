@@ -87,7 +87,7 @@ void webSocketServerEvent(String msg) {
   }
 
   println("[ oavp ] Socket command received: " + command);
-  pendingSocketCommands.add(message);
+  queueSocketCommand(message);
 }
 
 // A command handler can put data here to have it returned in the command's result (draw thread only).

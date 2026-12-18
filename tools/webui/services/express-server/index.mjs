@@ -330,6 +330,9 @@ const setupExpressServer = (ws, { store, broadcast = () => {} }) => {
 
   const server = http.createServer(app);
 
+  // The supervisor doesn't stop the sketch while a package is being built.
+  server.isPackaging = () => activePackage !== null;
+
   server.on("error", (error) => {
     if (error.code === "EADDRINUSE") {
       console.error(`[ oavp-webui:webserver ] Port ${config.port} is already in use (is the webui already running?).`);

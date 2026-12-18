@@ -115,11 +115,36 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
   Not done / notes: `size` must match the sketch's window (a job reports the mismatch; it can't resize, so 4K means
   starting oavp at 4K); a render replaces the scene (nothing is restored afterwards); a shape whose creation opens a
   modal fails the job instead of hanging; the container still gets the repo mounted at `/work`, so `renders/` is
-  `/work/renders` (the dedicated mount comes with phase 6); the first two image builds stalled on the registry lookup; a retry built the image from the Dockerfile and
+  `/work/renders` (the dedicated mount came with phase 6, `--sealed`); the first two image builds stalled on the registry lookup; a retry built the image from the Dockerfile and
   the checks pass on it (ffmpeg 6.1.1); waifu2x print sizes weren't run (the binary exists on the Mac, the check skips it).
   The pause lengths (30 ms / 500 ms / 1250 ms / 5 s) became 1 / 15 / 38 / 150 frames at 30 fps, so timelapses should
   look like the old ones; the b-roll is 10 s per preset at 60 fps as before, but from reading the old generated code it
   recorded about 599 frames per preset (not measured) and this one records 600.
+
+- **Phase 6 (supervisor and idle): done.**
+  Sketch (`src/idle.pde`, flags `--idle-pause=S` and `--idle-exit=S`, both off unless given, so a desktop window never
+  pauses or quits): soft idle stops drawing after S seconds without a command (pings don't count, a render job, pending
+  export/screenshot or queued command blocks it); a command from the websocket thread wakes it under a lock so it can't
+  be queued after the pause; state events carry `paused`, and a state is sent on resume. `noLoop()` alone left the
+  container at 140% CPU (the GL surface still presents every animator tick), so it also calls `surface.pauseThread()` /
+  `resumeThread()`: ~1.5% CPU paused, wake in ~90 ms. Dead-man: a daemon thread exits the sketch when nothing at all was
+  heard for S seconds (clock starts when the websocket comes up) and halts the JVM 10 s later if the exit stalls.
+  Launcher: `./oavp headless` now defaults to `--memory 3g` (swap capped to the same), `--cpus 2`, `-Xmx2g`
+  (`JAVA_TOOL_OPTIONS`), `--idle-pause 60`, `--idle-exit 300` (all overridable by flag or env). `--sealed` builds
+  `oavp-headless-sealed` (`docker/Dockerfile.sealed`: `src/` and the required libraries baked in, rebuilt when a hash
+  of `src/` changes) and mounts only `renders/`; the token goes in with `-e OAVP_SKETCH_TOKEN`. Webui
+  (`services/supervisor`, enabled by `./oavp webui --supervise [--idle-stop S] [--headless-args "..."]`): states
+  stopped / starting / running / stopping / failed; a page connecting to a stopped container wakes it, a failed start
+  is retried only by the page's Wake button; hard idle (default 600 s) when no page is connected and no render or
+  package job is active; adopts an already running container; notices it vanishing; fails fast when the container
+  exits while starting (compile error) or never says hello; stops the container when the webui shuts down. The page
+  gets `supervisor-status` messages and Wake/Sleep buttons (`wake`/`sleep` commands are handled by the hub, never sent
+  to the sketch). Checks: `headless-checks/idle.mjs`, `supervise.mjs` and render.mjs/protocol.mjs against the sealed
+  image all pass; jest 17 suites / 135 tests.
+  Not done / notes: no periodic recycle (every hard idle already restarts the JVM); the hard idle counts open pages,
+  so a forgotten tab keeps a (paused, ~600 MB) container alive; the token is visible in `docker inspect` for the sealed
+  container; adopting a container started by hand with different options keeps those options; the supervisor only
+  talks to the local docker CLI.
 
 ## Where we are today (before phase 1)
 

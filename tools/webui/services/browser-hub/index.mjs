@@ -30,8 +30,11 @@ export const isAllowedOrigin = ({ origin, host, allowedOrigins = [] }) => {
  *
  *   browser -> webui   JSON commands (`{ command, ... }`), forwarded to the sketch
  *   webui -> browser   everything the sketch sends (screenshots...) plus `{ type: "sketch-status", connected }`
+ *
+ * With a supervisor (see services/supervisor), pages also get `{ type: "supervisor-status", state, message }` and can
+ * send `{ command: "wake" }` / `{ command: "sleep" }`, which are for the webui and never reach the sketch.
  */
-const setupBrowserHub = ({ server, sketch, allowedOrigins = [], log = console.log }) => {
+const setupBrowserHub = ({ server, sketch, supervisor = null, allowedOrigins = [], log = console.log }) => {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
 
   server.on("upgrade", (request, socket, head) => {
@@ -72,11 +75,20 @@ const setupBrowserHub = ({ server, sketch, allowedOrigins = [], log = console.lo
     client.send(JSON.stringify({ type: "sketch-status", connected: sketch.connected }));
   };
 
+  const sendSupervisorStatus = (client) => {
+    if (supervisor) {
+      client.send(JSON.stringify({ type: "supervisor-status", ...supervisor.status }));
+    }
+  };
+
+  supervisor?.on("status", (status) => broadcast({ type: "supervisor-status", ...status }));
+
   wss.on("connection", (client) => {
     log("[ oavp-webui:browser ] Client connected");
     client.isAlive = true;
     client.on("pong", () => { client.isAlive = true; });
 
+    sendSupervisorStatus(client);
     sendStatus(client);
 
     // Catch a page that connects late up with what the sketch said when it connected, and what state it is in.
@@ -97,6 +109,14 @@ const setupBrowserHub = ({ server, sketch, allowedOrigins = [], log = console.lo
       }
 
       if (!message || typeof message.command !== "string" || isExportMessage(message)) {
+        return;
+      }
+
+      if (message.command === "wake" || message.command === "sleep") {
+        if (supervisor) {
+          (message.command === "wake" ? supervisor.wake() : supervisor.sleep("Put to sleep from the page.")).catch(() => {});
+        }
+
         return;
       }
 

@@ -179,6 +179,7 @@ pre {
 #clipboard-area:empty,
 #event-log:empty,
 #sketch-socket:empty,
+#supervisor-status:empty,
 #webui-socket:empty {
   display: none;
 }
