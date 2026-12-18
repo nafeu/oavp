@@ -1,4 +1,4 @@
-// Headless check: load a saved export into the running sketch using the commander's own helper and capture the result.
+// Headless check: load a saved export into the running sketch using the webui's own helper and capture the result.
 // usage: node headless-checks/load.mjs ../../exports/10_sketch.json <out.png>
 import WebSocket from "ws";
 import { config } from "../config.mjs";

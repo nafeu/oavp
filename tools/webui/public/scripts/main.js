@@ -39,7 +39,13 @@ function connectUiSocket() {
     const dataElement = $('#data');
     const receivedData = JSON.parse(event.data);
 
-    if (receivedData.type === 'sketch-status') {
+    if (receivedData.type === 'result') {
+      const responseElement = $('#response');
+      if (responseElement) {
+        const outcome = receivedData.ok ? 'done' : `failed (${receivedData.error})`;
+        responseElement.textContent += `SKETCH @ ${new Date().toLocaleString()} : ${receivedData.command} ${outcome}\n`;
+      }
+    } else if (receivedData.type === 'sketch-status') {
       setStatus(
         '#sketch-socket',
         receivedData.connected ? '[ sketch ] Connected.' : '[ sketch ] Not connected, waiting for oavp to start...'
@@ -92,7 +98,10 @@ function sendSocketCommand({ command, ...params }) {
     return;
   }
 
-  uiSocket.send(JSON.stringify({ command, ...params }));
+  // The id comes back on the sketch's result, and on the screenshot the command triggers.
+  const id = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+
+  uiSocket.send(JSON.stringify({ command, ...params, id }));
   if (responseElement) {
     responseElement.textContent += `SOCKET @ ${new Date().toLocaleString()} : ${command}\n`;
   }

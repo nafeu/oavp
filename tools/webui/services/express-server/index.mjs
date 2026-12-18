@@ -66,7 +66,7 @@ const setupExpressServer = ws => {
     res.sendStatus(200);
   });
 
-  app.post("/api/command", (req, res) => {
+  app.post("/api/command", async (req, res) => {
     const {
       command,
       ...params
@@ -80,8 +80,18 @@ const setupExpressServer = ws => {
       return;
     }
 
+    try {
+      await handleApiCommand({ command, params, res });
+    } catch (error) {
+      // The sketch reported an error, didn't answer in time, or disconnected mid-command.
+      console.error(`[ oavp-webui ] Command "${command}" failed: ${error.message}`);
+      res.status(502).json({ status: "failure", message: error.message });
+    }
+  });
+
+  const handleApiCommand = async ({ command, params, res }) => {
     if (command === "refresh") {
-      const objects = emitGeneratedSketchToServer({
+      const objects = await emitGeneratedSketchToServer({
         ws,
         options: { conceptMaps: params.conceptMaps || [] }
       });
@@ -94,7 +104,7 @@ const setupExpressServer = ws => {
     }
 
     else if (command === "regenerate") {
-      const objects = emitGeneratedSketchToServer({
+      const objects = await emitGeneratedSketchToServer({
         ws,
         options: {
           isFeelingLucky: true,
@@ -110,7 +120,7 @@ const setupExpressServer = ws => {
     }
 
     else if (command === "load") {
-      const loadedSketch = loadSketchDataObjectToServer({ ws, sketchDataObject: params.sketchDataObject });
+      const loadedSketch = await loadSketchDataObjectToServer({ ws, sketchDataObject: params.sketchDataObject });
       res.json({
         status: "success",
         message: `Resetting previous sketch, loading sketchDataObject.`,
@@ -119,7 +129,7 @@ const setupExpressServer = ws => {
     }
 
     else if (command === "reseed") {
-      const reseedObjects = reseedSketchOnServer({ ws, sketchDataObject: params.sketchDataObject });
+      const reseedObjects = await reseedSketchOnServer({ ws, sketchDataObject: params.sketchDataObject });
       res.json({
         status: "success",
         message: `Re-seeded generated objects in active sketch.`,
@@ -128,7 +138,7 @@ const setupExpressServer = ws => {
     }
 
     else if (command === "reset") {
-      ws.send(JSON.stringify({ command: "reset" }));
+      await ws.request({ command: "reset" });
       res.json({
         status: "success",
         message: `Removed all objects from sketch.`,
@@ -141,7 +151,7 @@ const setupExpressServer = ws => {
         message: `Unrecognized command: ${command}`,
       });
     }
-  });
+  };
 
   app.get("/api/name", (req, res) => {
     res.json({ name: generateName() })

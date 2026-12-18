@@ -3,6 +3,8 @@ import java.io.File;
 
 // Flag to indicate when a screenshot should be captured (must be done on main thread)
 volatile boolean shouldCaptureScreenshot = false;
+volatile String screenshotRequestId = null;
+volatile String screenshotReason = null;
 
 // Encodes an image as PNG bytes in memory (no temp file).
 byte[] encodePng(PImage image) throws IOException {
@@ -23,8 +25,15 @@ void sendScreenshot() {
     String base64Image = Base64.getEncoder().encodeToString(encodePng(get()));
 
     JSONObject screenshotMessage = new JSONObject();
+    screenshotMessage.setInt("v", PROTOCOL_VERSION);
     screenshotMessage.setString("type", "screenshot");
     screenshotMessage.setString("data", "data:image/png;base64," + base64Image);
+    screenshotMessage.setString("reason", screenshotReason != null ? screenshotReason : "update");
+    if (screenshotRequestId != null) {
+      screenshotMessage.setString("id", screenshotRequestId);
+    }
+    screenshotRequestId = null;
+    screenshotReason = null;
 
     server.sendMessage(screenshotMessage.toString());
   } catch (Exception e) {
@@ -34,8 +43,16 @@ void sendScreenshot() {
 }
 
 void queueScreenshot() {
+  // Tag it with the command that caused it (if any), so the receiver can match picture to request.
+  screenshotRequestId = currentRequestId;
+  screenshotReason = currentRequestCommand;
   // Set flag to capture screenshot on next draw() call
   shouldCaptureScreenshot = true;
+}
+
+void queueScreenshot(String reason) {
+  queueScreenshot();
+  screenshotReason = reason;
 }
 
 // Commands arrive on a Jetty thread, but they rebuild objects and touch the editor and ControlP5,
@@ -55,6 +72,8 @@ void webSocketServerEvent(String msg) {
   String command = message.getString("command");
 
   if (command.equals("ping")) {
+    // Answered right away so the webui can tell a dead connection from an idle one.
+    sendProtocolMessage(PONG_MESSAGE);
     return;
   }
 
@@ -62,22 +81,47 @@ void webSocketServerEvent(String msg) {
   pendingSocketCommands.add(message);
 }
 
+// A command handler can put data here to have it returned in the command's result (draw thread only).
+JSONObject socketResultData = null;
+
 // Runs on the draw thread, before the frame is updated.
 void runPendingSocketCommands() {
   JSONObject message;
 
   while ((message = pendingSocketCommands.poll()) != null) {
+    String command = message.getString("command");
+    String id = message.getString("id", null);
+
+    currentRequestId = id;
+    currentRequestCommand = command;
+
+    socketResultData = null;
+
     try {
-      handleSocketCommand(message);
+      boolean handled = handleSocketCommand(message);
+
+      if (id != null) {
+        sendResult(id, command, handled, socketResultData, handled ? null : "Command not recognized: " + command);
+      }
     } catch (Exception e) {
-      println("[ oavp ] Error handling socket command: " + message.getString("command"));
-      debugError(e);
+      // A bad command is reported to the caller, it must not take the sketch down (debugError would exit).
+      println("[ oavp ] Error handling socket command: " + command);
+      logError(e);
+
+      if (id != null) {
+        sendResult(id, command, false, null, String.valueOf(e));
+      }
+    } finally {
+      currentRequestId = null;
+      currentRequestCommand = null;
     }
   }
 }
 
-void handleSocketCommand(JSONObject message) {
+// Returns false for a command it doesn't know.
+boolean handleSocketCommand(JSONObject message) {
   String command = message.getString("command");
+  boolean handled = true;
 
   if (command.equals("write-objects")) {
     JSONArray receivedOavpObjects = message.getJSONArray("objects");
@@ -218,6 +262,19 @@ void handleSocketCommand(JSONObject message) {
   else if (command.equals("toggle-edit")) {
     editor.toggleEditMode();
     queueScreenshot();
+    sendState();
+  }
+
+  else if (command.equals("hello")) {
+    sendEvent("hello", buildHello());
+    sendState();
+  }
+
+  else if (command.equals("get-state")) {
+    JSONObject state = buildState();
+
+    sendEvent("state", state);
+    socketResultData = state; // also returned in the result, for callers awaiting the answer
   }
 
   else if (command.equals("next-object")) {
@@ -243,7 +300,10 @@ void handleSocketCommand(JSONObject message) {
 
   else {
     println("[ oavp ] Command not recognized: " + command);
+    handled = false;
   }
+
+  return handled;
 }
 
 void handleReceivedOavpObjects(JSONArray oavpObjects) {
@@ -334,12 +394,6 @@ void handleReceivedReseedObjects(JSONArray reseedObjects) {
   }
 }
 
-void webSocketConnectEvent(String uid, String ip) {
-  println("[ oavp ] New websocket connection", uid, ip);
-  // Queue a screenshot to be sent immediately upon connection
-  queueScreenshot();
-}
-
-void webSocketDisconnectEvent(String uid, String ip) {
-  println("[ oavp ] A websocket client disconnected", uid, ip);
-}
+// Note: the websockets library bundled with Processing only calls webSocketServerEvent(String). It has no connect
+// or disconnect callbacks, so the sketch can't greet a new connection itself. The webui sends a "hello" command
+// when it connects (see protocol.pde), and asks for a screenshot when a page opens.

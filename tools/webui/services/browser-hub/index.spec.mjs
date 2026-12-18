@@ -85,6 +85,19 @@ describe("browser hub", () => {
     expect(sketch.send).toHaveBeenCalledWith({ command: "request-screenshot" });
   });
 
+  it("catches a late page up with the sketch's latest hello and state", async () => {
+    sketch.lastEvents = {
+      hello: { v: 1, type: "hello", data: { protocol: 1 } },
+      state: { v: 1, type: "state", data: { objectCount: 5 } },
+    };
+
+    const client = await connect();
+
+    await waitFor(() => client.messages.length >= 3);
+
+    expect(client.messages.map((message) => message.type)).toEqual(["sketch-status", "hello", "state"]);
+  });
+
   it("forwards browser commands to the sketch and ignores junk", async () => {
     const client = await connect();
 

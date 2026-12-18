@@ -23,7 +23,8 @@ cd tools/webui
 node headless-checks/screenshot.mjs /tmp/a.png                       # request a screenshot over the forwarded port
 node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a saved export with the webui's own helper
 node headless-checks/webui.mjs /tmp/c.png                            # needs `./oavp webui` running: connect, Regenerate and a socket command through /ws, like the page does
-node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, must not crash
+node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, each must get an ok result
+node headless-checks/protocol.mjs                                    # hello, state, results with ids, tagged screenshots, pong, errors
 ```
 
 ## What was proven (Apple M4 Pro, Colima aarch64 VM)
@@ -44,6 +45,17 @@ Software rendering speed on that machine, real scene (`10_sketch`), `--profile` 
 
 ## Things that bit us (and why the setup looks the way it does)
 
+- **A failing command used to shut the whole sketch down.** `debugError()` prints an exception and then calls
+  `exit()`, and the socket command loop used it, so one exception in any command exited the app (container exit
+  code 0, "Shutting down" in the log, nothing else). The loop now uses `logError()`, reports the failure to the caller
+  in the command's `result`, and keeps running.
+- **Four palettes are not 5 colors long** (10, 10, 19 and 20 of 1009). `shuffleAccents()` copied the active palette
+  into a fixed `color[5]`, so picking one of them (about 0.4% of Regenerates) threw `ArrayIndexOutOfBoundsException`.
+  Fixed by sizing the buffer to the palette. This, plus the item above, is the "Regenerate sometimes kills the
+  sketch" bug. `randomize-palette` x1200 now succeeds every time.
+- **The bundled websockets library (2015) only calls `webSocketServerEvent(String)`.** `webSocketConnectEvent` and
+  `webSocketDisconnectEvent` were never called (they were dead code), so the sketch can't greet a new connection.
+  The webui sends `{ "command": "hello" }` when it connects instead.
 - **Socket commands must run on the draw thread.** The websocket library calls `webSocketServerEvent` on a
   Jetty thread. `regenerate`/`load`/etc. rebuild `objects` and touch ControlP5 while the draw thread is mid-frame
   (`noLoop()` doesn't stop a running frame), which threw `ConcurrentModificationException` and shut the sketch

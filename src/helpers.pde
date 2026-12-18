@@ -125,8 +125,7 @@ boolean isDigit(char c){
 // @answer calling exit() prevents the Java Applet from hanging in the background
 // after an exception is thrown, otherwise you have to manually end process
 void debugError(Exception e) {
-  StackTraceElement element = e.getStackTrace()[0];
-  println(e.toString() + " @ " + element);
+  logError(e);
   /*
    * @improve This can fail if the build-tmp folder doesn't exist. Maybe we
    * have to call sketchPath() outside of setup() to find the build location.
@@ -141,6 +140,12 @@ void debugError(Exception e) {
   // }
   println("---");
   exit();
+}
+
+// Prints an exception and where it came from, but keeps running (see debugError for the fatal version).
+void logError(Exception e) {
+  StackTraceElement[] trace = e.getStackTrace();
+  println(e.toString() + (trace.length > 0 ? " @ " + trace[0] : ""));
 }
 
 public static boolean inArray(String[] arr, String targetValue) {

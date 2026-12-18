@@ -49,6 +49,18 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
   which printed the path, is turned down). A container that doesn't mount the repo (phase 6) must get
   `OAVP_SKETCH_TOKEN` through `docker run -e`.
 
+- **Phase 2 (protocol and `SketchClient`): done.** Requests keep the existing shape, `{ command, id?, ...params }`
+  (a simplification of the `type`-based envelope proposed below, since renaming every command bought nothing). The
+  sketch replies with `{ v: 1, type: "result", id, command, ok, data | error }` once the command was applied, tags the
+  screenshot it triggers with the same `id` and a `reason`, and emits `hello`, `state` and `pong` events
+  (`src/protocol.pde`). `SketchClient.request()` returns a promise for the result (timeouts, errors, disconnects reject),
+  keeps the latest `hello`/`state` for pages that connect late, and reconnects a sketch that stops answering pings.
+  `/api/command` now waits for the sketch's result before answering, and fails with 502 instead of reporting success
+  for a command the sketch refused. Pages get hello, state and results for their own ids. Bugs found and fixed on the
+  way: the sketch exited on any failing command (`debugError()` calls `exit()`), and 4 of 1009 palettes aren't 5
+  colors long, which crashed `shuffleAccents()` (see `docker/README.md`). Checks: `headless-checks/protocol.mjs`,
+  `regenerate.mjs`, `webui.mjs`.
+
 ## Where we are today (before phase 1)
 
 ```

@@ -175,7 +175,19 @@ export const getAllEncodedParameters = options => {
   return allEncodedParameters;
 };
 
-export const emitGeneratedSketchToServer = ({ ws, options = {} }) => {
+// Sends a command to the sketch and, when `ws` is a SketchClient, waits until the sketch has applied it.
+// (A bare websocket just gets the message, fire and forget.)
+const deliverToSketch = async (ws, message) => {
+  if (typeof ws.request === "function") {
+    return ws.request(message);
+  }
+
+  ws.send(JSON.stringify(message));
+
+  return undefined;
+};
+
+export const emitGeneratedSketchToServer = async ({ ws, options = {} }) => {
   console.log(
     `[ oavp-webui ] Emitting generated sketch to the sketch`,
   );
@@ -212,14 +224,13 @@ export const emitGeneratedSketchToServer = ({ ws, options = {} }) => {
     seed: rand(0, 100),
   };
 
-  const stringifiedMessage = JSON.stringify(message);
 
-  ws.send(stringifiedMessage);
+  await deliverToSketch(ws, message);
   console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return objects;
 };
 
-export const loadSketchDataObjectToServer = ({ ws, sketchDataObject }) => {
+export const loadSketchDataObjectToServer = async ({ ws, sketchDataObject }) => {
   console.log(
     `[ oavp-webui ] Loading sketchDataObject to the sketch`,
   );
@@ -264,14 +275,13 @@ export const loadSketchDataObjectToServer = ({ ws, sketchDataObject }) => {
     paletteArrayString
   };
 
-  const stringifiedMessage = JSON.stringify(message);
 
-  ws.send(stringifiedMessage);
+  await deliverToSketch(ws, message);
   console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return objects;
 };
 
-export const reseedSketchOnServer = ({ ws, sketchDataObject }) => {
+export const reseedSketchOnServer = async ({ ws, sketchDataObject }) => {
   console.log(
     `[ oavp-webui ] Re-seeding sketchDataObject in the sketch`,
   );
@@ -302,9 +312,8 @@ export const reseedSketchOnServer = ({ ws, sketchDataObject }) => {
     reseedObjects
   };
 
-  const stringifiedMessage = JSON.stringify(message);
 
-  ws.send(stringifiedMessage);
+  await deliverToSketch(ws, message);
   console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return reseedObjects;
 }

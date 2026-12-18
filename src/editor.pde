@@ -91,7 +91,6 @@ public class OavpEditor {
   private color accentB = #E74C3C;
   private color accentC = #2ECC71;
   private color accentD = #3498DB;
-  private color[] shuffledPalette = new color[5];
 
   OavpEditor(OavpInput input, OavpObjectManager objects, OavpText text) {
     this.input = input;
@@ -147,6 +146,10 @@ public class OavpEditor {
 
   public boolean isToolSwitchable() {
     return this.isEditMode && !this.isCreateMode;
+  }
+
+  public boolean isEditModeOn() {
+    return this.isEditMode;
   }
 
   public boolean isEditable() {
@@ -724,13 +727,15 @@ public class OavpEditor {
   }
 
   public void shuffleAccents() {
-    arrayCopy(this.activePalette, this.shuffledPalette);
-    shuffleArray(this.shuffledPalette);
-    this.backgroundColor = this.shuffledPalette[0];
-    this.accentA = this.shuffledPalette[1];
-    this.accentB = this.shuffledPalette[2];
-    this.accentC = this.shuffledPalette[3];
-    this.accentD = this.shuffledPalette[4];
+    // A few palettes have 10, 19 or 20 colors, so size the buffer to the palette (it used to be a fixed 5).
+    color[] shuffled = new color[this.activePalette.length];
+    arrayCopy(this.activePalette, shuffled);
+    shuffleArray(shuffled);
+    this.backgroundColor = shuffled[0];
+    this.accentA = shuffled[1];
+    this.accentB = shuffled[2];
+    this.accentC = shuffled[3];
+    this.accentD = shuffled[4];
   }
 
   public void randomPalette() {

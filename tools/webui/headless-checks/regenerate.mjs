@@ -1,43 +1,54 @@
-// Headless check: hammer the sketch with the commander's "Regenerate" command and confirm it keeps drawing.
+// Headless check: hammer the sketch with the webui's "Regenerate" command and confirm it keeps drawing.
+// Commands are fired without waiting for each other (like fast clicking), every one must get an ok result.
 // usage: node headless-checks/regenerate.mjs [count=30] [intervalMs=250] [out.png]
-import WebSocket from "ws";
-import { config } from "../config.mjs";
 import fs from "fs";
+import { config, redactSketchUrl } from "../config.mjs";
+import SketchClient from "../services/sketch-client/index.mjs";
 import { emitGeneratedSketchToServer } from "../helpers.mjs";
 
 const count = Number(process.argv[2] || 30);
 const intervalMs = Number(process.argv[3] || 250);
 const outPng = process.argv[4];
-const ws = new WebSocket(config.sketchUrl);
+
+const sketch = new SketchClient({ url: () => config.sketchUrl, redact: redactSketchUrl, log: () => {} });
 let screenshots = 0;
 let last = null;
-let sent = 0;
+let closed = false;
 
-ws.on("open", () => {
-  const timer = setInterval(() => {
-    emitGeneratedSketchToServer({ ws, options: { isFeelingLucky: true, conceptMaps: [] } });
-    if (++sent >= count) {
-      clearInterval(timer);
-      setTimeout(() => ws.send(JSON.stringify({ command: "request-screenshot" })), 3000);
-      setTimeout(finish, 6000);
-    }
-  }, intervalMs);
+sketch.on("message", (message) => {
+  if (message.type === "screenshot") {
+    screenshots++;
+    last = Buffer.from(message.data.replace(/^data:image\/png;base64,/, ""), "base64");
+  }
 });
-ws.on("message", (raw) => {
-  try {
-    const msg = JSON.parse(raw.toString());
-    if (msg.type === "screenshot") {
-      screenshots++;
-      last = Buffer.from(msg.data.replace(/^data:image\/png;base64,/, ""), "base64");
-    }
-  } catch {}
-});
-ws.on("close", () => { console.log("socket closed (sketch went away?)"); });
-ws.on("error", (e) => { console.log("ws error", e.message); process.exit(1); });
+sketch.on("close", () => { closed = true; console.log("socket closed (sketch went away?)"); });
 
-function finish() {
-  console.log(`sent ${sent} regenerate commands, received ${screenshots} screenshots`);
-  if (!last) { console.log("NO SCREENSHOT RECEIVED"); process.exit(2); }
-  if (outPng) { fs.writeFileSync(outPng, last); console.log(`saved ${outPng}`); }
-  process.exit(0);
+const waitForConnection = () => new Promise((resolve) => {
+  if (sketch.connected) return resolve();
+  sketch.once("open", resolve);
+});
+
+sketch.start();
+await waitForConnection();
+
+const results = [];
+for (let i = 0; i < count; i++) {
+  results.push(
+    emitGeneratedSketchToServer({ ws: sketch, options: { isFeelingLucky: true, conceptMaps: [] } })
+      .then(() => "ok", (error) => `failed: ${error.message}`)
+  );
+  await new Promise((resolve) => setTimeout(resolve, intervalMs));
 }
+
+const outcomes = await Promise.all(results);
+sketch.send({ command: "request-screenshot" });
+await new Promise((resolve) => setTimeout(resolve, 3000));
+
+const ok = outcomes.filter((outcome) => outcome === "ok").length;
+const failures = outcomes.filter((outcome) => outcome !== "ok");
+console.log(`sent ${count} regenerate commands: ${ok} ok results, ${failures.length} failed, ${screenshots} screenshots received`);
+failures.slice(0, 3).forEach((failure) => console.log(`  ${failure}`));
+
+if (closed || ok !== count || !last) { console.log("FAIL"); process.exit(2); }
+if (outPng) { fs.writeFileSync(outPng, last); console.log(`saved ${outPng}`); }
+process.exit(0);

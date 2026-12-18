@@ -75,6 +75,9 @@ const setupBrowserHub = ({ server, sketch, allowedOrigins = [], log = console.lo
 
     sendStatus(client);
 
+    // Catch a page that connects late up with what the sketch said when it connected, and what state it is in.
+    Object.values(sketch.lastEvents || {}).forEach((event) => client.send(JSON.stringify(event)));
+
     // A new page wants a picture straight away.
     if (sketch.connected) {
       sketch.send({ command: "request-screenshot" });
