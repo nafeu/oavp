@@ -516,7 +516,7 @@ export const getEditorMacrosFromSortedSteps = ({ stepsSortedByArtisticOrder: sor
       if (animations && animations.length > 0) {
         const { zModValue } = _.find(animations, { cameraPresetName });
 
-        brollInterpolation.push(`  objects.get("${id}").variable.set("zMod", ${modValue}).set("zModType", "b-roll");`);
+        brollInterpolation.push(`  objects.get("${id}").variable.set("zMod", ${zModValue}).set("zModType", "b-roll");`);
       }
     });
 
