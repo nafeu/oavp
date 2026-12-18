@@ -10,7 +10,7 @@ ARG TARGETARCH
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl unzip tini xvfb xauth \
+      ca-certificates curl unzip tini xvfb xauth ffmpeg \
       libgl1 libglx-mesa0 libgl1-mesa-dri libglu1-mesa mesa-utils \
       libxrender1 libxtst6 libxi6 libxrandr2 libxxf86vm1 libxcursor1 libxext6 libxft2 \
       fontconfig fonts-dejavu-core \

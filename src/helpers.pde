@@ -319,27 +319,8 @@ void closeApplication() {
   shouldExit = true;
 }
 
-void startTimelapse() {
-  setFramePrefix("timelapse");
-}
-
-void enableRecording() {
-  isRecording = true;
-}
-
 void setBrollValue(float updatedValue) {
   brollValue = updatedValue;
 }
 
-void setFramePrefix(String newFramePrefix) {
-  framePrefix = newFramePrefix;
-}
 
-void startAnimatingBroll() {
-  setFramePrefix("broll");
-  isAnimatingBroll = true;
-}
-
-void stopAnimatingBroll() {
-  isAnimatingBroll = false;
-}

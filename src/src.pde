@@ -67,11 +67,8 @@ WebsocketServer server;
 volatile boolean loaded = false;
 boolean shouldExit = false;
 
-// Rendering / recording state
+// Rendering state (render jobs are in render.pde)
 int SCALE_FACTOR = 1;
-String framePrefix = "frame";
-boolean isRecording = false;
-boolean isAnimatingBroll = false;
 
 // Display settings must be declared before the window is created.
 // Fullscreen by default; --size=WxH opens a fixed-size window instead (e.g. 4K exports).
@@ -134,6 +131,7 @@ void draw() {
   try {
     onFirstLoadedFrame();
     runPendingSocketCommands();
+    runRenderJobBeforeFrame();
 
     long t = profileNow();
     editor.handleKeyInputs();
@@ -202,9 +200,7 @@ void runPendingFrameTasks() {
     exit();
   }
 
-  if (isRecording) {
-    saveFrame("../package-export-files/" + framePrefix + "-######.png");
-  }
+  captureRenderFrame();
 }
 
 // Report an unrecoverable error and shut down. exit() prevents the Java process

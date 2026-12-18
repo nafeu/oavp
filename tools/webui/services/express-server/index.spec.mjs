@@ -1,4 +1,4 @@
-import { isSafeId, isProxiedRequest } from "./security.mjs";
+import { isSafeId, isProxiedRequest, sanitizePackageOptions } from "./security.mjs";
 
 describe("isSafeId", () => {
   it("accepts the ids oavp generates", () => {
@@ -22,5 +22,20 @@ describe("isProxiedRequest", () => {
     ["cf-ray", "cf-connecting-ip", "x-forwarded-for", "forwarded"].forEach((header) => {
       expect(isProxiedRequest({ headers: { [header]: "1.2.3.4" } })).toBe(true);
     });
+  });
+});
+
+describe('sanitizePackageOptions', () => {
+  it('keeps valid options', () => {
+    expect(sanitizePackageOptions({ fps: 24, brollFps: 60, speed: 5, seed: 42, size: [1920, 1080] }))
+      .toEqual({ fps: 24, brollFps: 60, speed: 5, seed: 42, size: [1920, 1080] });
+  });
+
+  it('drops anything invalid or unknown', () => {
+    expect(sanitizePackageOptions({
+      fps: 0, brollFps: '60', speed: 1000, seed: -1, size: [1921, 1080], name: '../../x', steps: [],
+    })).toEqual({});
+    expect(sanitizePackageOptions(null)).toEqual({});
+    expect(sanitizePackageOptions('x')).toEqual({});
   });
 });

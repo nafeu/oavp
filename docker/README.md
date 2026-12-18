@@ -25,6 +25,7 @@ node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a s
 node headless-checks/webui.mjs /tmp/c.png                            # needs `./oavp webui` running: connect, Regenerate, a socket command, Dump Prefab and the Sandbox through the webui, like the page does
 node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, each must get an ok result
 node headless-checks/export.mjs                                      # load every saved sketch, export it back and compare (saved into a temp dir, not exports/)
+node headless-checks/render.mjs                                      # render jobs: golden rebuild, busy, cancel, recording (ffprobe), a whole package
 node headless-checks/protocol.mjs                                    # hello, state, results with ids, tagged screenshots, pong, errors
 ```
 
@@ -45,6 +46,17 @@ Software rendering speed on that machine, real scene (`10_sketch`), `--profile` 
 | 3840x2160 | 2 | ~10.6 fps |
 
 ## Things that bit us (and why the setup looks the way it does)
+
+- **`./oavp build` on the Mac is not enough to know the container compiles.** The Mac builds with Processing 4.2, the
+  container with 4.4.10, whose newer Java made `boolean record;` a syntax error (`record` is a Java keyword now):
+  the container exited right after start with "Syntax Error ... near boolean record". Run the container after
+  touching the sketch.
+- **The websocket library refuses messages over 64 KB** (Jetty's default text message limit, "Frame is too large",
+  and the sketch then logs "Ignoring malformed socket message"). Render steps are therefore sent in pieces
+  (`render-steps`, see `src/render.pde`). Anything else that can get big must do the same.
+- **ffmpeg is in the image** (`apt install ffmpeg`, for render jobs). If `docker build` stalls on "load metadata for
+  docker.io/library/ubuntu:24.04" and ends with `DeadlineExceeded`, it's the registry lookup, not the Dockerfile: retry,
+  or `docker exec oavp-headless apt-get install -y ffmpeg` and `docker commit` as a stopgap.
 
 - **A failing command used to shut the whole sketch down.** `debugError()` prints an exception and then calls
   `exit()`, and the socket command loop used it, so one exception in any command exited the app (container exit

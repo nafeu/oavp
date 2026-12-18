@@ -74,6 +74,10 @@ JSONObject buildState() {
   state.setInt("height", height);
   state.setFloat("fps", frameRate);
   state.setInt("seed", SEED);
+  state.setBoolean("rendering", isRendering());
+  if (isRendering()) {
+    state.setString("renderId", renderJob.id);
+  }
   return state;
 }
 

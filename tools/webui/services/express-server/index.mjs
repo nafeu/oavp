@@ -3,25 +3,24 @@ import path from "path";
 import { fileURLToPath } from "url";
 import fs from 'fs/promises';
 import http from 'http';
-import { spawn } from 'child_process';
 
-import { generateName, getFormattedSketchName } from "../name-generator/index.mjs";
+import { generateName } from "../name-generator/index.mjs";
 import { getNamesByColorPalette } from "../color-palette-info/index.mjs";
-import { getPrintSizeOptions } from "../print-size-info/index.mjs";
-import { generateTimelapse } from '../editor-sequence-generator/index.mjs';
 import { getConceptMapMeta } from '../concept-maps/index.mjs';
 import { requestExport } from "../export-store/export-sketch.mjs";
 import { getGeneratorObject, getPrefabDump, setPrefabDump } from "../session/index.mjs";
 import { buildPresets, buildPrefabDump } from "../prefab/index.mjs";
 import { buildSandboxObjects } from "../sandbox/index.mjs";
-import { sketchDataObjectToPde } from "../sketch-data/pde.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-import { OAVP_OBJECT_PROPERTIES, EXPORT_FILE_DIR } from "../../constants.mjs";
+import {
+  OAVP_OBJECT_PROPERTIES, EXPORT_FILE_DIR, RENDERS_DIR, PACKAGES_DIR, WATERMARK_FONT, WAIFU2X_DIR,
+} from "../../constants.mjs";
+import PackageJob from "../package-job/index.mjs";
 import { config } from "../../config.mjs";
-import { isSafeId, isProxiedRequest } from "./security.mjs";
+import { isSafeId, isProxiedRequest, sanitizePackageOptions } from "./security.mjs";
 
 import {
   emitGeneratedSketchToServer,
@@ -262,10 +261,14 @@ const setupExpressServer = (ws, { store, broadcast = () => {} }) => {
     }
   })
 
-  app.post("/api/package", async (req, res) => {
-    const { sketchDataObject, exportId } = req.body;
+  // Packaging: the sketch records the timelapse and b-roll, then ffmpeg builds the videos (see services/package-job).
+  // It answers at once; progress and the result arrive on the page's websocket as package-progress / package-done.
+  let activePackage = null;
 
-    // Rewrites src/sketch.pde and launches the app, so it stays local-only until render jobs replace it.
+  app.post("/api/package", async (req, res) => {
+    const { sketchDataObject, exportId, options } = req.body;
+
+    // Launches a long job on this machine, so it stays local-only until the webui has users of its own.
     if (isProxiedRequest(req)) {
       res.status(403).json({ message: "Packaging is only available on the machine running oavp." });
       return;
@@ -276,60 +279,54 @@ const setupExpressServer = (ws, { store, broadcast = () => {} }) => {
       return;
     }
 
-    let savedSketch;
-
-    try {
-      savedSketch = await store.read(exportId);
-    } catch (error) {
-      res.status(404).json({ message: `No saved sketch ${exportId}.` });
+    if (!ws.connected) {
+      res.status(503).json({ message: "The sketch isn't connected." });
       return;
     }
 
-    console.log(`[ oavp-webui:package ] Generating timelapse code...`);
-    const timelapse = generateTimelapse(sketchDataObject);
+    if (activePackage) {
+      res.status(409).json({ message: `Already packaging ${activePackage.id}.` });
+      return;
+    }
 
-    console.log(`[ oavp-webui:package ] Overwriting src/sketch.pde...`);
-    await fs.writeFile(`../../src/sketch.pde`, timelapse);
-
-    // res.json({ 'success': 'early short' }); return;
-
-    console.log(`[ oavp-webui:package ] Writing ${sketchDataObject.id}_sketch.pde from ${exportId}.json...`);
-    await fs.writeFile(`../../package-export-files/${sketchDataObject.id}_sketch.pde`, sketchDataObjectToPde(savedSketch));
-
-    console.log(`[ oavp-webui:package ] Exporting social.txt for ${sketchDataObject.id}...`);
-    await fs.writeFile(`../../package-export-files/${sketchDataObject.id}_social.txt`, sketchDataObject.socialMediaTextContent);
-
-
-    const child = spawn('bash', [
-      './package.sh',
-      sketchDataObject.id,
-      exportId,
-      getFormattedSketchName(sketchDataObject),
-      ...getPrintSizeOptions(sketchDataObject)
-    ]);
-
-    child.stdout.on('data', (data) => {
-      console.log(data.toString());
+    const id = sketchDataObject.id;
+    const job = new PackageJob({
+      sketch: ws,
+      store,
+      dirs: { renders: RENDERS_DIR, packages: PACKAGES_DIR, font: WATERMARK_FONT, waifu2x: WAIFU2X_DIR },
+      onProgress: (progress) => broadcast({ type: "package-progress", id, ...progress }),
     });
 
-    child.stderr.on('data', (data) => {
-      console.log(data.toString());
-    });
+    activePackage = { id, job };
+    res.status(202).json({ message: `Packaging ${id}...`, id });
 
-    child.on('error', (error) => {
-      console.error(`[ oavp-webui:package ] Failed to run package.sh: ${error}`);
-      res.status(500).json({ message: 'Failed to run package.sh.' });
-    });
+    try {
+      const { packageDir } = await job.run({
+        sketchDataObject,
+        exportId,
+        socialText: sketchDataObject.socialMediaTextContent,
+        options: sanitizePackageOptions(options),
+      });
 
-    child.on('close', (code) => {
-      console.log(`[ oavp-webui:package ] Package creation concluded.`);
-      if (code === 0) {
-        res.json({ message: 'package.sh script executed successfully.' });
-      } else {
-        res.status(500).json({ message: 'package.sh script execution failed.' });
-      }
-    });
-  })
+      console.log(`[ oavp-webui:package ] Package ready: ${packageDir}`);
+      broadcast({ type: "package-done", id, ok: true, packageDir });
+    } catch (error) {
+      console.error(`[ oavp-webui:package ] Packaging ${id} failed: ${error.message}`);
+      broadcast({ type: "package-done", id, ok: false, error: error.message });
+    } finally {
+      activePackage = null;
+    }
+  });
+
+  app.post("/api/package/cancel", async (req, res) => {
+    if (!activePackage) {
+      res.status(404).json({ message: "Nothing is being packaged." });
+      return;
+    }
+
+    await activePackage.job.cancel();
+    res.json({ message: `Cancelling ${activePackage.id}...` });
+  });
 
   const server = http.createServer(app);
 

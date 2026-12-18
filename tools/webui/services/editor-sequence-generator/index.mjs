@@ -1,7 +1,5 @@
 import _ from 'lodash';
-import fs from 'fs';
-
-let approxTotalTimeMs = 0;
+import seedRandom from 'seedrandom';
 
 import {
   OAVP_OBJECT_DEFAULTS,
@@ -9,7 +7,6 @@ import {
   OAVP_PROPERTY_SNAP_LEVELS_MAPPING,
   OAVP_ITER_FUNCS,
   OAVP_MOD_TYPES,
-  OAVP_AVAILABLE_SHAPE_INDEX_MAPPING,
   BROLL_CAMERA_PRESETS
 } from '../../constants.mjs';
 
@@ -42,38 +39,25 @@ export const getMinutesByMs = millis => {
   return minutes + ":" + (seconds < 10 ? '0' : '') + seconds;
 }
 
-export const getRandomMsDelay = delayType => {
-  const FAST_EXPORT = true;
-
-  const DELAY_TYPE_SHORT_MS_HIGH = 80;
-  const DELAY_TYPE_SHORT_MS_LOW = 60;
-  const DELAY_TYPE_LONG_MS_HIGH = 500;
-  const DELAY_TYPE_LONG_MS_LOW = 450;
-
-  let output = 0;
-
+// How long the recording lingers after an action, in milliseconds (the old wall-clock delays).
+// Jobs convert them to frames at their own frame rate (see msToFrames), so a video doesn't depend on render speed.
+export const getMsDelay = delayType => {
   if (delayType === 'short') {
-    if (FAST_EXPORT) {
-      output = 30;
-    } else {
-      output = Math.floor(Math.random() * (DELAY_TYPE_SHORT_MS_HIGH - DELAY_TYPE_SHORT_MS_LOW + 1)) + DELAY_TYPE_SHORT_MS_LOW;
-    }
-  } else if (delayType === 'loading') {
-    output = 1250;
-  } else if (delayType === 'ending') {
-    output = 5000;
-  } else {
-    if (FAST_EXPORT) {
-      output = 500;
-    } else {
-      output = Math.floor(Math.random() * (DELAY_TYPE_LONG_MS_HIGH - DELAY_TYPE_LONG_MS_LOW + 1)) + DELAY_TYPE_LONG_MS_LOW;
-    }
+    return 30;
   }
 
-  approxTotalTimeMs += output;
+  if (delayType === 'loading') {
+    return 1250;
+  }
 
-  return output;
+  if (delayType === 'ending') {
+    return 5000;
+  }
+
+  return 500;
 }
+
+export const msToFrames = (ms, fps) => Math.max(1, Math.round(ms * fps / 1000));
 
 export const cleanConsecutiveDuplicates = sequence => {
   if (!Array.isArray(sequence)) {
@@ -94,11 +78,11 @@ export const cleanConsecutiveDuplicates = sequence => {
 export const getPalette = colors => _.keys(colors)
   .map(key => colors[key].int)
 
-export const generateColorSequence = ({ from, palette, to }) => {
+export const generateColorSequence = ({ from, palette, to, rng = Math.random }) => {
   const SEQUENCE_LENGTH_LOW = 3;
   const SEQUENCE_LENGTH_HIGH = 6;
 
-  const sequenceLength = Math.floor(Math.random() * (SEQUENCE_LENGTH_LOW + 1))
+  const sequenceLength = Math.floor(rng() * (SEQUENCE_LENGTH_LOW + 1))
     + (SEQUENCE_LENGTH_HIGH - SEQUENCE_LENGTH_LOW);
 
   const resultSequence = [];
@@ -109,7 +93,7 @@ export const generateColorSequence = ({ from, palette, to }) => {
     let randomIndex;
 
     do {
-      randomIndex = Math.floor(Math.random() * palette.length);
+      randomIndex = Math.floor(rng() * palette.length);
     } while (palette[randomIndex] === previousItem);
 
     previousItem = palette[randomIndex];
@@ -119,11 +103,11 @@ export const generateColorSequence = ({ from, palette, to }) => {
   return cleanConsecutiveDuplicates([from, ...resultSequence, to]);
 }
 
-export const generateIterFuncSequence = ({ from, to }) => {
+export const generateIterFuncSequence = ({ from, to, rng = Math.random }) => {
   const SEQUENCE_LENGTH_LOW = 4;
   const SEQUENCE_LENGTH_HIGH = 7;
 
-  const sequenceLength = Math.floor(Math.random() * (SEQUENCE_LENGTH_LOW + 1))
+  const sequenceLength = Math.floor(rng() * (SEQUENCE_LENGTH_LOW + 1))
     + (SEQUENCE_LENGTH_HIGH - SEQUENCE_LENGTH_LOW);
 
   const resultSequence = [];
@@ -134,7 +118,7 @@ export const generateIterFuncSequence = ({ from, to }) => {
     let randomIndex;
 
     do {
-      randomIndex = Math.floor(Math.random() * OAVP_ITER_FUNCS.length);
+      randomIndex = Math.floor(rng() * OAVP_ITER_FUNCS.length);
     } while (OAVP_ITER_FUNCS[randomIndex] === previousItem);
 
     previousItem = OAVP_ITER_FUNCS[randomIndex];
@@ -158,16 +142,21 @@ export const generateIterSequence = ({ from, to }) => {
     for (let i = from; i <= to; i += LARGE_INCREMENT) {
       resultArray.push(i);
     }
+
+    // Counting by 2 from an odd start stops one short of an even target (the old videos ended on i=29 for a saved 30).
+    if (resultArray[resultArray.length - 1] !== to) {
+      resultArray.push(to);
+    }
   }
 
   return resultArray;
 }
 
-export const generateModTypeSequence = ({ from, to }) => {
+export const generateModTypeSequence = ({ from, to, rng = Math.random }) => {
   const SEQUENCE_LENGTH_LOW = 4;
   const SEQUENCE_LENGTH_HIGH = 7;
 
-  const sequenceLength = Math.floor(Math.random() * (SEQUENCE_LENGTH_LOW + 1))
+  const sequenceLength = Math.floor(rng() * (SEQUENCE_LENGTH_LOW + 1))
     + (SEQUENCE_LENGTH_HIGH - SEQUENCE_LENGTH_LOW);
 
   const resultSequence = [];
@@ -178,7 +167,7 @@ export const generateModTypeSequence = ({ from, to }) => {
     let randomIndex;
 
     do {
-      randomIndex = Math.floor(Math.random() * OAVP_MOD_TYPES.length);
+      randomIndex = Math.floor(rng() * OAVP_MOD_TYPES.length);
     } while (OAVP_MOD_TYPES[randomIndex] === previousItem);
 
     previousItem = OAVP_MOD_TYPES[randomIndex];
@@ -188,39 +177,36 @@ export const generateModTypeSequence = ({ from, to }) => {
   return cleanConsecutiveDuplicates([from, ...resultSequence, to]);
 }
 
-/* eslint-disable */
-export const generateTimelapse = sketchDataObject => {
-  const { objects, colors } = sketchDataObject;
+/**
+ * Turns a saved sketch into the list of steps the sketch plays back to "draw" it (see src/render.pde):
+ * create each object, then walk every property from its default to its final value.
+ *
+ * Steps are plain data: { op: 'hold', frames } | { op: 'edit-mode', on } | { op: 'create-default', name } |
+ * { op: 'create-mode' } | { op: 'select-shape', shape } | { op: 'create-object', name } |
+ * { op: 'switch-tool', tool } | { op: 'set', property, type, value }.
+ * Time is counted in frames at `fps`, never in milliseconds, so a render doesn't depend on how fast it runs.
+ *
+ * The same sketch and seed always give the same steps.
+ */
+export const generateTimelapseSteps = ({ sketchDataObject, seed = sketchDataObject.seed, fps = 30 }) => {
+  const rng = seedRandom(`timelapse-${seed}`);
+  const palette = getPalette(sketchDataObject.colors);
 
-  const palette = getPalette(colors);
-
-  const customizationSets = objects.map(object => ({
-    name: object.name,
+  const interpolatedSets = sketchDataObject.objects.map(object => ({
     shape: object.shape,
-    brollAnimations: object.brollAnimations,
-    customizations: getCustomizationsForOavpObject(object)
+    name: object.name,
+    interpolations: getCustomizationsForOavpObject(object).map(customization => ({
+      ...customization,
+      sequence: getInterpolatedStepsForPropertyPair({ propertyPair: customization, palette, rng })
+    }))
   }));
 
-  const interpolatedSets = customizationSets.map(customizationSet => ({
-    shape: customizationSet.shape,
-    name: customizationSet.name,
-    brollAnimations: customizationSet.brollAnimations,
-    interpolations: customizationSet.customizations.map(customization => ({
-      ...customization,
-      sequence: getInterpolatedStepsForPropertyPair({ propertyPair: customization, palette })
-    }))
-  }))
-
-  const stepsSortedByArtisticOrder = getStepsSortedByArtisticOrder(interpolatedSets);
-
-  const macrosFromSortedSteps = getEditorMacrosFromSortedSteps({ stepsSortedByArtisticOrder, sketchDataObject });
-
-  return macrosFromSortedSteps.join('\n');
+  return buildTimelapseSteps({ stepGroups: getStepsSortedByArtisticOrder(interpolatedSets), fps });
 }
 
-export const generateSequence = ({ sketchDataObject, sequenceType = SEQUENCE_TYPE_TIMELAPSE }) => {
+export const generateSequence = ({ sketchDataObject, seed, fps, sequenceType = SEQUENCE_TYPE_TIMELAPSE }) => {
   if (sequenceType === SEQUENCE_TYPE_TIMELAPSE) {
-    return generateTimelapse(sketchDataObject);
+    return generateTimelapseSteps({ sketchDataObject, seed, fps }).steps;
   }
 
   return [];
@@ -236,10 +222,11 @@ export const getCustomizationsForOavpObject = oavpObject => {
   });
 
   const customizations = defaultProperties.map(({ property, value }) => {
-    const isDifferentThanDefault = _.find(properties, { property })?.value !== value
+    const saved = _.find(properties, { property });
 
-    if (isDifferentThanDefault) {
-      return { property, from: value, to: _.find(properties, { property })?.value }
+    // A property the saved sketch doesn't list (e.g. variation, which is only saved when set) has nothing to animate to.
+    if (saved !== undefined && saved.value !== value) {
+      return { property, from: value, to: saved.value }
     }
 
     return { sameAsDefault: true }
@@ -254,15 +241,21 @@ export const getCustomizationsForOavpObject = oavpObject => {
   return customizations;
 }
 
-export const getInterpolatedStepsForPropertyPair = ({ propertyPair, palette }) => {
+export const getInterpolatedStepsForPropertyPair = ({ propertyPair, palette, rng = Math.random }) => {
   const { property, from, to } = propertyPair;
 
   if (_.includes(['fillColor', 'strokeColor'], property)) {
-    return generateColorSequence({ from, palette, to })
+    return generateColorSequence({ from, palette, to, rng })
   }
 
   if (_.includes(property, 'IterFunc')) {
-    return generateIterFuncSequence({ from, to })
+    return generateIterFuncSequence({ from, to, rng })
+  }
+
+  // (These used to fall through to the numeric branch below and came out as NaN, which the old generated code
+  // wrote into the sketch as the mod type "NaN".)
+  if (_.endsWith(property, 'ModType')) {
+    return generateModTypeSequence({ from, to, rng })
   }
 
   if (property === 'i') {
@@ -287,7 +280,7 @@ export const getInterpolatedStepsForPropertyPair = ({ propertyPair, palette }) =
   const MAX_STEPS_HIGH = 15;
   const MAX_STEPS_LOW = 8;
 
-  const maxSteps = Math.floor(Math.random() * (MAX_STEPS_HIGH - MAX_STEPS_LOW + 1))
+  const maxSteps = Math.floor(rng() * (MAX_STEPS_HIGH - MAX_STEPS_LOW + 1))
     + MAX_STEPS_LOW;
 
   let currentPosition = 0;
@@ -313,12 +306,12 @@ export const getInterpolatedStepsForPropertyPair = ({ propertyPair, palette }) =
       let hesitantProgress = i / (remainingSteps - 1);
 
       if (i >= remainingSteps - HESITATION_STEPS_THRESHOLD) {
-        hesitantProgress += Math.random() * HESITATION_FACTOR_HIGH - HESITATION_FACTOR_LOW;
+        hesitantProgress += rng() * HESITATION_FACTOR_HIGH - HESITATION_FACTOR_LOW;
       }
 
       const interpolatedPosition = currentPosition + hesitantProgress * (destination - currentPosition);
 
-      const gridSnapIndex = Math.floor(Math.random() * Object.keys(gridSnappingLevels).length);
+      const gridSnapIndex = Math.floor(rng() * Object.keys(gridSnappingLevels).length);
       const gridSnapKey = Object.keys(gridSnappingLevels)[gridSnapIndex];
       const gridSnapValue = gridSnappingLevels[gridSnapKey];
       const snappedPosition = Math.round(interpolatedPosition / gridSnapValue) * gridSnapValue;
@@ -335,25 +328,25 @@ export const getInterpolatedStepsForPropertyPair = ({ propertyPair, palette }) =
 export const getStepsSortedByArtisticOrder = interpolatedSteps => {
   const output = [];
 
+  const order = [
+    'i',
+    'zIter',
+    'z',
+    'w',
+    'h',
+    'l',
+    's',
+    'x',
+    'y',
+    'xIter',
+    'yIter'
+  ].reduce((mapping, item, index) => {
+    mapping[item] = index;
+
+    return mapping;
+  }, {});
+
   const artisticSortOrder = (a, b) => {
-    const order = [
-      'i',
-      'zIter',
-      'z',
-      'w',
-      'h',
-      'l',
-      's',
-      'x',
-      'y',
-      'xIter',
-      'yIter'
-    ].reduce((mapping, item, index) => {
-      mapping[item] = index;
-
-      return mapping;
-    }, {})
-
     const propertyA = a.property;
     const propertyB = b.property;
 
@@ -374,9 +367,9 @@ export const getStepsSortedByArtisticOrder = interpolatedSteps => {
 
   interpolatedSteps
     .map(
-      ({ interpolations, ...rest }) => ({ interpolations: interpolations.sort(artisticSortOrder), ...rest })
+      ({ interpolations, ...rest }) => ({ interpolations: [...interpolations].sort(artisticSortOrder), ...rest })
     )
-    .forEach(({ shape, name, interpolations, brollAnimations }) => {
+    .forEach(({ shape, name, interpolations }) => {
       const objectOutput = [];
 
       const isDefaultShape = _.includes(['background', 'camera'], name);
@@ -387,15 +380,15 @@ export const getStepsSortedByArtisticOrder = interpolatedSteps => {
         objectOutput.push({ macro: 'create', args: { shape, name } });
       }
 
-      objectOutput.push({ macro: 'delay', args: { ms: getRandomMsDelay('long') } })
+      objectOutput.push({ macro: 'delay', args: { ms: getMsDelay('long') } })
 
       interpolations.forEach(({ property, sequence }) => {
         objectOutput.push({ macro: 'switch-tool', args: { enum: _.find(OAVP_OBJECT_PROPERTIES, { property }).tool } });
-        objectOutput.push({ macro: 'delay', args: { ms: getRandomMsDelay('long') } })
+        objectOutput.push({ macro: 'delay', args: { ms: getMsDelay('long') } })
 
         sequence.forEach(value => {
           objectOutput.push({ macro: 'set', args: { property, value } })
-          objectOutput.push({ macro: 'delay', args: { ms: getRandomMsDelay('short') } })
+          objectOutput.push({ macro: 'delay', args: { ms: getMsDelay('short') } })
         });
       });
 
@@ -405,130 +398,63 @@ export const getStepsSortedByArtisticOrder = interpolatedSteps => {
   return output;
 }
 
-export const getEditorMacrosFromSortedSteps = ({ stepsSortedByArtisticOrder: sortedStepGroups, sketchDataObject }) => {
-  // 10s @ 60FPS = 600 frames
-  const BROLL_VIDEO_LENGTH_S = 10;
-  const BROLL_FPS = 60;
-  const FRAMECOUNT = BROLL_VIDEO_LENGTH_S * BROLL_FPS;
+// Macros (with delays in milliseconds) become steps (with holds in frames), wrapped in the loading and ending pauses.
+export const buildTimelapseSteps = ({ stepGroups, fps }) => {
+  const steps = [];
+  const hold = ms => steps.push({ op: 'hold', frames: msToFrames(ms, fps) });
 
-  const output = []
+  hold(getMsDelay('loading'));
+  steps.push({ op: 'edit-mode', on: true });
+  hold(getMsDelay('loading'));
 
-  sortedStepGroups.forEach((sortedSteps, index) => {
-    output.push(`void queueGeneratedTimelapse${index}() {`);
+  stepGroups.forEach(group => group.forEach(({ macro, args }) => {
+    if (macro === 'create-default') {
+      steps.push({ op: 'create-default', name: args.name });
+    }
 
-    sortedSteps.forEach(({ macro, args }) => {
-      if (macro === 'create-default') {
-        output.push(`  println("[ oavp ] Timelapse: creating default object: ${args.name}");`);
-        output.push(`  objects.add("${args.name}", "OavpObject");`);
-      }
+    if (macro === 'create') {
+      steps.push({ op: 'create-mode' });
+      hold(getMsDelay('long'));
+      steps.push({ op: 'select-shape', shape: args.shape });
+      hold(getMsDelay('long'));
+      steps.push({ op: 'create-object', name: args.name });
+    }
 
-      if (macro === 'create') {
-        output.push(`  println("[ oavp ] Timelapse: creating object: ${args.shape}");`);
-        output.push(`  editor.toggleCreateMode();`);
-        output.push(`  delay(${getRandomMsDelay('long')});`);
-        output.push(`  editor.setCreateModeSelectionIndex(${OAVP_AVAILABLE_SHAPE_INDEX_MAPPING[args.shape]});`);
-        output.push(`  delay(${getRandomMsDelay('long')});`);
-        output.push(`  editor.handleExternalCreateModeSelection("${args.name}");`);
-        // output.push(`  objects.add(getNewObjectName("${args.name}", 1), "${args.name}");`);
-      }
+    if (macro === 'switch-tool') {
+      steps.push({ op: 'switch-tool', tool: args.enum });
+    }
 
-      if (macro === 'switch-tool') {
-        output.push(`  editor.switchTool(${args.enum});`);
-      }
+    if (macro === 'set') {
+      const { type } = _.find(OAVP_OBJECT_PROPERTIES, { property: args.property });
 
-      if (macro === 'set') {
-        const { type } = _.find(OAVP_OBJECT_PROPERTIES, { property: args.property })
-        const isString = type === 'String';
+      steps.push({ op: 'set', property: args.property, type, value: args.value });
+    }
 
-        output.push(`  editor.externalDirectEdit("${args.property}", ${isString ? `"${args.value}"` : `(${type}) ${args.value}`});`);
-      }
+    if (macro === 'delay') {
+      hold(args.ms);
+    }
+  }));
 
-      if (macro === 'delay') {
-        output.push(`  delay(${args.ms});`);
-      }
-    });
+  steps.push({ op: 'edit-mode', on: false });
+  hold(getMsDelay('ending'));
 
-    output.push(`}`);
-  })
-
-  const setup = [
-    `int brollIndex = 0; int brollInterpolationLength = ${FRAMECOUNT}; String brollPreset = ""; boolean allAnimationsDone = false;`,
-    `void setupSketch() { println("[ oavp ] Approx Recording Time: ${getMinutesByMs(approxTotalTimeMs)}"); setSketchSeed(${sketchDataObject.seed}); }`,
-    `void setupSketchPostEditor() { thread("queueGeneratedTimelapse"); enableRecording(); startTimelapse(); }`,
-    `void updateSketch() {`,
-    `  if (isAnimatingBroll) {`,
-    `    if (brollIndex < brollInterpolationLength - 1) {`,
-    `      brollIndex += 1;`,
-    ...(BROLL_CAMERA_PRESETS.map(
-      ({ cameraPresetName }) => `      if (brollPreset.equals("${cameraPresetName}")) { setBrollValue(brollInterpolation${cameraPresetName}[brollIndex]); }`)
-    ),
-    `    }`,
-    `    else {`,
-    `      if (allAnimationsDone) { stopAnimatingBroll(); closeApplication(); }`,
-    `      else {`,
-    ...(BROLL_CAMERA_PRESETS.map(
-      ({ cameraPresetName }, index) => {
-        const isFirstPreset = index === 0;
-        const isLastPreset = index === BROLL_CAMERA_PRESETS.length - 1;
-
-        if (isLastPreset) {
-          return `        else { allAnimationsDone = true; }`
-        } else {
-          return `        ${!isFirstPreset ? 'else if' : 'if' } (brollPreset.equals("${cameraPresetName}")) { queueBrollAnimation${BROLL_CAMERA_PRESETS[index + 1].cameraPresetName}(); }`
-        }
-      }
-    )),
-    `      }`,
-    `    }`,
-    `  }`,
-    `}\n`,
-    `void drawSketch() {}\n`,
-    `void queueGeneratedTimelapse() {`,
-    `  delay(${getRandomMsDelay('loading')});`,
-    `  editor.toggleEditMode();`,
-    `  delay(${getRandomMsDelay('loading')});`,
-    ...(sortedStepGroups.map(
-      (_, index) => `  println("[ oavp ] Queueing Timelapse Part ${index}"); queueGeneratedTimelapse${index}();`
-    )),
-    `  editor.toggleEditMode();`,
-    `  delay(${getRandomMsDelay('ending')});`,
-    `  startAnimatingBroll();`,
-    `  queueBrollAnimation${BROLL_CAMERA_PRESETS[0].cameraPresetName}();`,
-    `}\n`
-  ];
-
-  let brollInterpolation = []
-
-  BROLL_CAMERA_PRESETS.forEach(({
-    cameraPresetName,
-    modValue,
-    orientation,
-    easing
-  }, index) => {
-    brollInterpolation.push(`void queueBrollAnimation${cameraPresetName}() {`);
-    brollInterpolation.push(`  println("[ oavp ] Broll: animating preset ${cameraPresetName}");`);
-
-    brollInterpolation.push(`  brollPreset = "${cameraPresetName}";`);
-    brollInterpolation.push(`  setBrollValue(0);`);
-    brollInterpolation.push(`  brollIndex = 0;`);
-
-    sketchDataObject.objects.forEach(({ name: id, animations }) => {
-      if (animations && animations.length > 0) {
-        const { zModValue } = _.find(animations, { cameraPresetName });
-
-        brollInterpolation.push(`  objects.get("${id}").variable.set("zMod", ${zModValue}).set("zModType", "b-roll");`);
-      }
-    });
-
-    brollInterpolation.push(`}\n`);
-
-    brollInterpolation.push(`float[] brollInterpolation${cameraPresetName} = {`);
-    brollInterpolation.push(
-      ...getInterpolatedAnimationValues({ frameCount: FRAMECOUNT, orientation, easing: easingFunctions[easing] })
-        .map(value => `  ${value},`)
-    );
-    brollInterpolation.push(`};\n`);
-  });
-
-  return [...setup, ...output, ...brollInterpolation];
+  return { steps, frames: steps.reduce((total, step) => total + (step.op === 'hold' ? step.frames : 0), 0) };
 }
+
+/**
+ * The camera animations rendered after the timelapse, one per preset. The sketch computes each frame's value
+ * (see brollProgress in src/render.pde); `objects` maps an object's name to the zMod it gets for this preset.
+ */
+export const buildBrollPresets = ({ sketchDataObject, seconds = 10, fps = 60 }) => (
+  BROLL_CAMERA_PRESETS.map(({ cameraPresetName, orientation, easing }) => ({
+    preset: cameraPresetName,
+    frames: seconds * fps,
+    easing,
+    orientation,
+    objects: sketchDataObject.objects.reduce((mapping, { name, animations }) => {
+      const animation = _.find(animations, { cameraPresetName });
+
+      return animation ? { ...mapping, [name]: animation.zModValue } : mapping;
+    }, {})
+  }))
+);

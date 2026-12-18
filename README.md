@@ -69,6 +69,15 @@ The webui is a node app (see `.node-version`) that serves the web app in `tools/
 - The sketch's websocket is only reachable at `/commands/<token>`, where the token is the contents of `.oavp-token` (created by `./oavp`, or by the sketch if you start it from the Processing IDE; git-ignored, keep it private). Web pages you visit can open websockets to `localhost`, and the sketch's websocket library can't check who connects, so the secret lives in the path. Set `OAVP_SKETCH_TOKEN` to override it.
 - The webui listens on `127.0.0.1` only. To expose it, set `OAVP_WEBUI_HOST` deliberately, and put authentication in front of it (the plan is a Cloudflare tunnel with Access, see `webui-plan.md`).
 - Packaging a sketch from the viewer (`/api/package`) only works for requests made directly on this machine, not through a proxy or tunnel.
+
+### Packaging
+
+The viewer's Package button asks the running sketch (a local window or `./oavp headless`) to "draw" the saved sketch again, step by step, the way you would in the editor, and records it: a timelapse (30 fps, with the editor showing) and the camera b-roll (60 fps). The sketch pipes raw frames into `ffmpeg`, so it needs `ffmpeg` on its PATH (it is in the headless image). The webui then speeds the timelapse up (10x), makes the vertical version, joins timelapse and b-roll into `promo.mp4`, and collects everything in `packages/<id>/`, together with the Processing source (`<id>_sketch.pde`, generated from the saved json), the json, the social text and `<id>_render.json` (the seed and settings, so the same video can be rendered again). If `tools/lib/waifu2x-ncnn-vulkan` exists the original image is also upscaled, cropped to the print sizes and watermarked.
+
+- The recording never depends on how fast the machine is: it plays steps frame by frame, so the same sketch and seed give the same video.
+- The sketch window must be the size you want to record (1920x1080 by default in headless, `./oavp run --size 3840x2160` for 4K).
+- A render replaces whatever is in the sketch, and the sketch refuses other commands until it is done (cancel with the Package button's `/api/package/cancel`). A render nobody follows for a minute stops by itself.
+- Videos are written to `renders/<id>/` (`OAVP_RENDERS_DIR` to change it), packages to `packages/` (`OAVP_PACKAGES_DIR`).
 - The websocket only accepts pages from its own origin, so other websites can't drive your sketch through it. Set `OAVP_WEBUI_ALLOWED_ORIGINS` (comma separated) to allow another.
 
 ## Headless mode (no display)

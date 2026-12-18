@@ -51,6 +51,15 @@ function connectUiSocket() {
         const outcome = receivedData.type === 'export-saved' ? `saved ${receivedData.id}` : `failed (${receivedData.message})`;
         responseElement.textContent += `EXPORT @ ${new Date().toLocaleString()} : ${outcome}\n`;
       }
+    } else if (receivedData.type === 'package-progress') {
+      const button = $('#sketch-package-button');
+      if (button) button.textContent = `Packaging (${receivedData.phase})...`;
+      logResponse('PACKAGE', `${receivedData.phase}: ${receivedData.message}`);
+    } else if (receivedData.type === 'package-done') {
+      const button = $('#sketch-package-button');
+      if (button) button.textContent = 'Package';
+      isLoading = false;
+      logResponse('PACKAGE', receivedData.ok ? `done, ${receivedData.packageDir}` : `failed (${receivedData.error})`);
     } else if (receivedData.type === 'sketch-status') {
       setStatus(
         '#sketch-socket',
@@ -548,6 +557,7 @@ function handleClickPackage() {
 
     $("#sketch-package-button").textContent = "Packaging..."
 
+    // The webui answers at once and reports progress over the websocket (package-progress, package-done).
     fetch('/api/package', {
       method: 'POST',
       headers: {
@@ -555,13 +565,15 @@ function handleClickPackage() {
       },
       body: JSON.stringify({ sketchDataObject: window.sketchDataObjects[selectedSketch], exportId: selectedSketch })
     })
-      .then(response => response.json())
-      .then(({ message }) => {
-        $("#sketch-package-button").textContent = "Package"
+      .then(response => response.json().then(body => ({ ok: response.ok, body })))
+      .then(({ ok, body }) => {
+        console.log(body.message);
 
-        console.log(message);
-
-        isLoading = false;
+        if (!ok) {
+          $("#sketch-package-button").textContent = "Package"
+          isLoading = false;
+          alert(body.message);
+        }
       })
       .catch(error => {
         console.error(error);

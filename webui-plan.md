@@ -90,6 +90,37 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
   (needed before `oavp.nafeu.com` can offer it, phase 7). The same `eval` runs in the generator, but only on the
   repo's own concept maps. Verified in the container with `headless-checks/webui.mjs` (prefab dump, sandbox, broken map).
   `concept-maps-sandbox.txt` is no longer read; paste its content into the Sandbox page.
+- **Phase 5 (render jobs): done, except the container's own `renders/` mount (phase 6).** `/api/package` no longer
+  rewrites `src/sketch.pde` or runs `package.sh` (deleted). The sketch has a step interpreter (`src/render.pde`) that
+  runs on the draw thread at the start of each frame, one frame at a time, so a render doesn't depend on speed, and
+  pipes raw frames (captured after the editor overlay, like the old `saveFrame`) into an `ffmpeg` it starts itself.
+  Names only ever travel as data. `render-steps` (chunks, because the websocket library drops messages over 64 KB),
+  `render-start`, `render-cancel`; events `render-progress` and `render-done`; `get-state` reports `rendering`. While a
+  job runs other commands are refused ("Busy"), and a job nobody is pinging for 60 s stops itself (a first dead-man
+  switch for phase 6). The generator (`editor-sequence-generator`) is now seeded (`seedrandom`, no `Math.random`, no
+  module-level counter) and returns data steps with pauses counted in frames at the job's fps; the b-roll is sent as
+  parameters and the sketch computes the easing. `PackageJob` (`services/package-job`) replaces `package.sh`: render,
+  speed-up, vertical, promo (ffmpeg through `spawn` argument arrays, the watermark label escaped for all three
+  parsers and checked against real ffmpeg), the package folder with the generated `.pde`, json, social text and a
+  `_render.json` manifest (seed and settings), then optional print sizes when waifu2x exists. `POST /api/package`
+  answers 202 and streams `package-progress` / `package-done` over the websocket; `POST /api/package/cancel`.
+  Verified in the container (`headless-checks/render.mjs`): the steps rebuild a saved sketch exactly (the golden test,
+  2762 frames at ~126 frames/s without recording), commands are refused while rendering, cancel works, a recording
+  comes out as two h264 videos with the right size, frame counts and frame rates, and a whole package is built.
+  I also looked at frames from a real render (create menu, editor with overlay, b-roll without it).
+  Bugs found on the way (all in the old generator, all fixed, with tests): b-roll speed tags had no effect (fixed
+  earlier); `i` counted by 2 and stopped one short of an even target (videos ended on i=29 for a saved 30); `*ModType`
+  properties were walked as numbers and became the string "NaN"; a property missing from the saved sketch was "set" to
+  `undefined`.
+  Not done / notes: `size` must match the sketch's window (a job reports the mismatch; it can't resize, so 4K means
+  starting oavp at 4K); a render replaces the scene (nothing is restored afterwards); a shape whose creation opens a
+  modal fails the job instead of hanging; the container still gets the repo mounted at `/work`, so `renders/` is
+  `/work/renders` (the dedicated mount comes with phase 6); the image rebuild with ffmpeg stalled on the registry, so
+  I verified with ffmpeg installed into the container and committed (the Dockerfile has the real change, not yet
+  built from scratch); waifu2x print sizes weren't run (the binary exists on the Mac, the check skips it).
+  The pause lengths (30 ms / 500 ms / 1250 ms / 5 s) became 1 / 15 / 38 / 150 frames at 30 fps, so timelapses should
+  look like the old ones; the b-roll is 10 s per preset at 60 fps as before, but from reading the old generated code it
+  recorded about 599 frames per preset (not measured) and this one records 600.
 
 ## Where we are today (before phase 1)
 

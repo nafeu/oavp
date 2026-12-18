@@ -28,3 +28,4 @@ exports/
 **/packages
 **/sandbox.txt
 .oavp-token
+renders/

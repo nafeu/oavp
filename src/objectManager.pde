@@ -26,6 +26,16 @@ public class OavpObjectManager {
     return object.getVariable();
   }
 
+  // Adds an object, replacing any existing one with the same name (add() alone would list it twice).
+  public OavpVariable replace(String name, String className) {
+    if (objectsStorage.containsKey(name)) {
+      activeObjects.remove(objectsStorage.get(name));
+      objectsStorage.remove(name);
+    }
+
+    return add(name, className);
+  }
+
   public OavpVariable add(String className) {
     String name = className + "-" + UUID.randomUUID().toString();
     OavpObject object = createObject(className);

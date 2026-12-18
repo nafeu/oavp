@@ -110,6 +110,15 @@ void runPendingSocketCommands() {
     socketResultData = null;
     socketResultDeferred = false;
 
+    if (isRendering() && !isAllowedWhileRendering(command)) {
+      if (id != null) {
+        sendResult(id, command, false, null, "Busy: a render is running (" + renderJob.id + ").");
+      }
+      currentRequestId = null;
+      currentRequestCommand = null;
+      continue;
+    }
+
     try {
       boolean handled = handleSocketCommand(message);
 
@@ -312,7 +321,21 @@ boolean handleSocketCommand(JSONObject message) {
   }
 
   else if (command.equals("request-screenshot")) {
-    queueScreenshot();
+    if (!isRendering()) {
+      queueScreenshot();
+    }
+  }
+
+  else if (command.equals("render-steps")) {
+    stageRenderSteps(message);
+  }
+
+  else if (command.equals("render-start")) {
+    socketResultData = startRenderJob(message);
+  }
+
+  else if (command.equals("render-cancel")) {
+    cancelRenderJob();
   }
 
   else {

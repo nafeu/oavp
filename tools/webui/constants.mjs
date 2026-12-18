@@ -466,6 +466,12 @@ export const OBJECT_NAME_AND_PROPERTIES_DELIMITER = "|";
 export const OBJECT_NAME_AND_TAGS_DELIMITER = "_";
 export const CONCEPT_MAPS_DIR = "services/concept-maps/maps";
 export const SHARED_VALUES_FILE = "services/concept-maps/maps/shared.txt";
+// Videos the sketch records (OAVP_RENDERS_DIR must be the folder the sketch writes to, see src/render.pde), and the
+// finished packages. Both are relative to tools/webui, like the exports directory.
+export const RENDERS_DIR = process.env.OAVP_RENDERS_DIR || "../../renders";
+export const PACKAGES_DIR = process.env.OAVP_PACKAGES_DIR || "../../packages";
+export const WATERMARK_FONT = "../lib/fonts/CPMono_v07_Light.otf";
+export const WAIFU2X_DIR = "../lib/waifu2x-ncnn-vulkan";
 // Where saved sketches live (OAVP_EXPORTS_DIR lets checks use a scratch directory).
 export const EXPORT_FILE_DIR = process.env.OAVP_EXPORTS_DIR || "../../exports";
 export const OVERRIDE_VALUES_DELIMITER = ";";
