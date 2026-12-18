@@ -1,4 +1,5 @@
 import { config, redactSketchUrl } from "./config.mjs";
+import { EXPORT_FILE_DIR } from "./constants.mjs";
 import { runDebugScript } from "./debug.mjs";
 
 if (process.env.OAVP_DEBUG) {
@@ -9,13 +10,40 @@ if (process.env.OAVP_DEBUG) {
 import SketchClient from "./services/sketch-client/index.mjs";
 import setupBrowserHub from "./services/browser-hub/index.mjs";
 import setupExpressServer from "./services/express-server/index.mjs";
+import ExportStore from "./services/export-store/index.mjs";
+import { saveExport } from "./services/export-store/export-sketch.mjs";
+import { getGeneratorObject } from "./services/session/index.mjs";
 import setupFilewatchEventHandlers from "./services/filewatch-event-handlers/index.mjs";
 
 const sketch = new SketchClient({ url: () => config.sketchUrl, redact: redactSketchUrl });
 
+const store = new ExportStore({ dir: EXPORT_FILE_DIR });
+
 const main = () => {
-  const server = setupExpressServer(sketch);
-  const hub = setupBrowserHub({ server, sketch, allowedOrigins: config.allowedOrigins });
+  let hub;
+
+  const server = setupExpressServer(sketch, {
+    store,
+    onExportSaved: ({ id }) => hub?.broadcast({ type: "export-saved", id }),
+  });
+
+  hub = setupBrowserHub({ server, sketch, allowedOrigins: config.allowedOrigins });
+
+  // Ctrl+S in the sketch's edit mode sends its export without being asked.
+  sketch.on("message", async (message) => {
+    if (message.type !== "export") {
+      return;
+    }
+
+    try {
+      const { id } = await saveExport({ store, data: message.data, generatorObject: getGeneratorObject() });
+
+      hub.broadcast({ type: "export-saved", id });
+    } catch (error) {
+      console.error(`[ oavp-webui ] Could not save the export: ${error.message}`);
+      hub.broadcast({ type: "export-failed", message: error.message });
+    }
+  });
 
   setupFilewatchEventHandlers({ sketch, browsers: hub.asClient });
 

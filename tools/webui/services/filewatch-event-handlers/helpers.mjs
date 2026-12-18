@@ -1,21 +1,11 @@
-import path from "path";
-import ncpPackage from "ncp";
 import _ from "lodash";
 import fs from "fs";
 import { weaveTopics } from "topic-weaver";
 
-const { ncp } = ncpPackage;
-
 import {
   COLOR_EXTRACTION_REGEX,
-  EXPORT_FILE_DIR,
-  EXPORT_FILE_NAME,
-  EXPORT_IMAGE_NAME,
   SANDBOX_CONCEPT_MAPS_FILE_NAME,
   SINGLE_LINE_PARAMETER_SET_DELIMITER,
-  GENOBJ_FILE_NAME,
-  FILE_COPY_TIMEOUT_DURATION,
-  IMAGE_COPY_TIMEOUT_DURATION,
   INVALID_TAGS,
   OAVP_OBJECT_PROPERTIES,
   ENTITY_NAME_REGEX,
@@ -29,20 +19,20 @@ import {
 } from '../../constants.mjs';
 
 import { getConceptMaps } from '../concept-maps/index.mjs';
+import { getValidTags, getBrollAnimationOverrides, getHexColorByInt, PRINT_OFFSETS } from '../sketch-data/index.mjs';
+
+export { getValidTags, getBrollAnimationOverrides };
 
 import {
   wsServerBroadcast,
   compareFiles,
   splitString,
-  countFiles,
   getOverridesFromParameterSet,
   clearCache,
 } from '../../helpers.mjs';
 
 let presetOutput = "";
 let processedDiff = [];
-let imageCopyTimeout;
-let fileCopyTimeout;
 
 export const handlePresetEvent = ({ wsClients }) => {
   presetOutput = "";
@@ -179,140 +169,6 @@ export const handlePresetEvent = ({ wsClients }) => {
   }
 };
 
-export const handleExportFileEvent = () => {
-  if (fileCopyTimeout) {
-    clearTimeout(fileCopyTimeout);
-  }
-
-  fileCopyTimeout = setTimeout(() => {
-    const newFileName = `${countFiles(path.resolve(EXPORT_FILE_DIR), "_sketch.txt") + 1
-      }_sketch.txt`;
-    const destinationFilePath = path.join(EXPORT_FILE_DIR, newFileName);
-
-    const genObjContent = fs.readFileSync(GENOBJ_FILE_NAME, 'utf8');
-    const exportedSketchContent = fs.readFileSync(EXPORT_FILE_NAME, 'utf8');
-
-    const finalContent = `//GENOBJ:${genObjContent}\n${exportedSketchContent}`;
-
-    try {
-      fs.writeFileSync(destinationFilePath, finalContent);
-
-      console.log(
-        `[ oavp-webui:file-copy ] File copied with genObj successfully to ${destinationFilePath}`,
-      );
-    } catch (err) {
-      console.error(
-        `[ oavp-webui:file-copy ] Error writing to the destination file: ${err}`,
-      );
-    }
-
-    fileCopyTimeout = null;
-  }, FILE_COPY_TIMEOUT_DURATION);
-};
-
-export const handleExportImageEvent = () => {
-  if (imageCopyTimeout) {
-    clearTimeout(imageCopyTimeout);
-  }
-
-  imageCopyTimeout = setTimeout(() => {
-    const newFileName = `${countFiles(path.resolve(EXPORT_FILE_DIR), "_sketch.png") + 1
-      }_sketch.png`;
-    const destinationFilePath = path.join(EXPORT_FILE_DIR, newFileName);
-
-    ncp(EXPORT_IMAGE_NAME, destinationFilePath, function (err) {
-      if (err) {
-        console.error(
-          `[ oavp-webui:image-copy ] Error writing to the destination file: ${err}`,
-        );
-      }
-      console.log(
-        `[ oavp-webui:image-copy ] Image copied successfully to ${destinationFilePath}`,
-      );
-    });
-
-    imageCopyTimeout = null;
-  }, IMAGE_COPY_TIMEOUT_DURATION);
-};
-
-export const getValidTags = () => {
-  let output = [];
-
-  const conceptMaps = getConceptMaps();
-
-  _.each(conceptMaps, conceptMap => {
-    conceptMap.split('\n').forEach(line => {
-      if (line.includes('|')) {
-        output.push(line);
-      }
-    });
-  });
-
-  output = _.chain(output.map(line => line.split('|')[0].split('_')))
-    .flatten()
-    .map(line => _.lowerCase(line))
-    .uniq()
-    .difference(INVALID_TAGS)
-    .value()
-
-  return output;
-}
-
-const getHexAlphaColorByInt = integerColor => {
-  const alpha = (integerColor >> 24) & 0xFF;
-  const red = (integerColor >> 16) & 0xFF;
-  const green = (integerColor >> 8) & 0xFF;
-  const blue = integerColor & 0xFF;
-
-  const alphaHex = alpha.toString(16).padStart(2, '0');
-  const redHex = red.toString(16).padStart(2, '0');
-  const greenHex = green.toString(16).padStart(2, '0');
-  const blueHex = blue.toString(16).padStart(2, '0');
-
-  const hexColor = `#${redHex}${greenHex}${blueHex}${alphaHex}`;
-
-  return hexColor;
-}
-
-const getHexColorByInt = integerColor => {
-  return getHexAlphaColorByInt(integerColor).substring(0, 7).toUpperCase();
-}
-
-export const getBrollAnimationOverrides = nameWithTags => {
-  const output = BROLL_CAMERA_PRESETS.map(({
-    cameraPresetName,
-    modValue,
-    orientation,
-    easing
-  }) => {
-    if (nameWithTags === 'camera') {
-      return {
-        cameraPresetName,
-        orientation,
-        easing,
-        zModValue: modValue
-      }
-    }
-
-    const animations = nameWithTags.split('_').filter(item => item.includes('camera^'));
-
-    if (animations.length === 0) {
-      return null;
-    }
-
-    const multiplier = ANIMATION_SPEED_MULTIPLIER[animations[0].split('^')[1]];
-
-    return {
-      cameraPresetName,
-      easing,
-      orientation,
-      zModValue: modValue * multiplier
-    }
-  });
-
-  return _.compact(output).length === 0 ? [] : output;
-}
-
 export const buildSketchDataObject = sketchFileContent => {
   const output = {}
 
@@ -402,18 +258,7 @@ export const buildSketchDataObject = sketchFileContent => {
       output.colors = { ...output.colors, [colorObjectKey]: colorObjectValue }
     }
 
-    const PRINT_OFFSETS = {
-      "print-offset-1x1": 1680,
-      "print-offset-2x3": 2400,
-      "print-offset-3x4": 2220,
-      "print-offset-4x5": 2112,
-      "print-offset-11x14": 2143,
-      "print-offset-international": 2308
-    }
-
-    _.keys(PRINT_OFFSETS).forEach(key => {
-      output[key] = PRINT_OFFSETS[key]
-    });
+    Object.assign(output, PRINT_OFFSETS);
   });
 
   return output

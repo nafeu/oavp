@@ -11,7 +11,7 @@ brew install colima docker && colima start      # any Docker runtime works
 ./oavp headless stop
 ```
 
-The repo is mounted at `/work` (the sketch writes `../tools/webui/export.txt` etc.) and your Processing
+The repo is mounted at `/work` (exports are sent over the websocket and saved by the webui, not written by the sketch) and your Processing
 sketchbook `libraries/` folder is mounted read-only, so nothing is baked into the image except Processing.
 
 ## Checks
@@ -24,6 +24,7 @@ node headless-checks/screenshot.mjs /tmp/a.png                       # request a
 node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a saved export with the webui's own helper
 node headless-checks/webui.mjs /tmp/c.png                            # needs `./oavp webui` running: connect, Regenerate and a socket command through /ws, like the page does
 node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, each must get an ok result
+node headless-checks/export.mjs                                      # load every saved sketch, export it back and compare (saved into a temp dir, not exports/)
 node headless-checks/protocol.mjs                                    # hello, state, results with ids, tagged screenshots, pong, errors
 ```
 

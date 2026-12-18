@@ -5,12 +5,14 @@ import fs from 'fs/promises';
 import http from 'http';
 import { spawn } from 'child_process';
 
-import { getSketchDataObjects } from "./helpers.mjs";
 import { generateName, getFormattedSketchName } from "../name-generator/index.mjs";
 import { getNamesByColorPalette } from "../color-palette-info/index.mjs";
 import { getPrintSizeOptions } from "../print-size-info/index.mjs";
 import { generateTimelapse } from '../editor-sequence-generator/index.mjs';
 import { getConceptMapMeta } from '../concept-maps/index.mjs';
+import { requestExport } from "../export-store/export-sketch.mjs";
+import { getGeneratorObject } from "../session/index.mjs";
+import { sketchDataObjectToPde } from "../sketch-data/pde.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,11 +29,12 @@ import {
 
 const app = express();
 
-const setupExpressServer = ws => {
+// `ws` is the SketchClient, `store` the ExportStore, `onExportSaved({ id })` tells open pages a sketch was saved.
+const setupExpressServer = (ws, { store, onExportSaved = () => {} }) => {
   app.set("view engine", "ejs");
   app.use(express.json());
   app.use(express.static(path.join(__dirname, "../../public")));
-  app.use(express.static(path.join(__dirname, "../../../../exports")));
+  app.use(express.static(path.resolve(EXPORT_FILE_DIR)));
   app.set("views", path.join(__dirname, "../../views"));
 
   app.locals.OAVP_OBJECT_PROPERTIES = JSON.stringify(OAVP_OBJECT_PROPERTIES);
@@ -49,13 +52,9 @@ const setupExpressServer = ws => {
   app.get("/", (req, res) => res.render("controls", { query: req.query }));
   app.get("/viewer", async (req, res) => {
     try {
-      app.locals.SKETCH_DATA_OBJECTS = (await getSketchDataObjects());
+      app.locals.SKETCH_DATA_OBJECTS = await store.readAll();
     } catch (err) {
-      console.error(err);
-
-      console.log(
-        `[ oavp-webui:express-server ] Error getting export filenames...`,
-      );
+      console.error(`[ oavp-webui:express-server ] Error reading saved sketches`, err);
     }
 
     res.render("viewer");
@@ -153,6 +152,24 @@ const setupExpressServer = ws => {
     }
   };
 
+  // Saves what the sketch is showing as the next exports/<n>_sketch (.json and .png).
+  app.post("/api/export", async (req, res) => {
+    if (!ws.connected) {
+      res.status(503).json({ status: "failure", message: "The sketch isn't connected." });
+      return;
+    }
+
+    try {
+      const { id } = await requestExport({ sketch: ws, store, generatorObject: getGeneratorObject() });
+
+      onExportSaved({ id });
+      res.json({ status: "success", message: `Saved ${id}`, id });
+    } catch (error) {
+      console.error(`[ oavp-webui ] Export failed: ${error.message}`);
+      res.status(502).json({ status: "failure", message: error.message });
+    }
+  });
+
   app.get("/api/name", (req, res) => {
     res.json({ name: generateName() })
   });
@@ -183,9 +200,9 @@ const setupExpressServer = ws => {
     }
 
     try {
-      await fs.writeFile(path.join(EXPORT_FILE_DIR, `${filename}.json`), JSON.stringify(sketchDataObject, null, 2), 'utf-8');
+      await store.update(filename, sketchDataObject);
 
-      res.json({ message: `Saved ${EXPORT_FILE_DIR}/${filename}.json successfully` });
+      res.json({ message: `Saved ${filename}.json successfully` });
     } catch (err) {
       console.error(err);
 
@@ -207,6 +224,15 @@ const setupExpressServer = ws => {
       return;
     }
 
+    let savedSketch;
+
+    try {
+      savedSketch = await store.read(exportId);
+    } catch (error) {
+      res.status(404).json({ message: `No saved sketch ${exportId}.` });
+      return;
+    }
+
     console.log(`[ oavp-webui:package ] Generating timelapse code...`);
     const timelapse = generateTimelapse(sketchDataObject);
 
@@ -214,6 +240,9 @@ const setupExpressServer = ws => {
     await fs.writeFile(`../../src/sketch.pde`, timelapse);
 
     // res.json({ 'success': 'early short' }); return;
+
+    console.log(`[ oavp-webui:package ] Writing ${sketchDataObject.id}_sketch.pde from ${exportId}.json...`);
+    await fs.writeFile(`../../package-export-files/${sketchDataObject.id}_sketch.pde`, sketchDataObjectToPde(savedSketch));
 
     console.log(`[ oavp-webui:package ] Exporting social.txt for ${sketchDataObject.id}...`);
     await fs.writeFile(`../../package-export-files/${sketchDataObject.id}_social.txt`, sketchDataObject.socialMediaTextContent);

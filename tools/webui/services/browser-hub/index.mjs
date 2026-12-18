@@ -3,6 +3,10 @@ import WebSocket, { WebSocketServer } from "ws";
 const HEARTBEAT_INTERVAL_MS = 30000;
 const MAX_PAYLOAD_BYTES = 10 * 1024 * 1024;
 
+// Exports carry the whole scene and a full size picture. The webui saves them (see /api/export); pages are only
+// told that one was saved, so they neither receive nor send the payload.
+const isExportMessage = (message) => message.type === "export" || message.command === "export";
+
 // A page may only open the websocket from its own origin (or an explicitly allowed one). Without this any
 // website you visit could connect to ws://localhost and drive the sketch (websockets ignore CORS).
 export const isAllowedOrigin = ({ origin, host, allowedOrigins = [] }) => {
@@ -92,7 +96,7 @@ const setupBrowserHub = ({ server, sketch, allowedOrigins = [], log = console.lo
         return;
       }
 
-      if (!message || typeof message.command !== "string") {
+      if (!message || typeof message.command !== "string" || isExportMessage(message)) {
         return;
       }
 
@@ -112,7 +116,7 @@ const setupBrowserHub = ({ server, sketch, allowedOrigins = [], log = console.lo
   sketch.on("close", () => broadcast({ type: "sketch-status", connected: false }));
 
   sketch.on("message", (message) => {
-    if (message && typeof message.type === "string") {
+    if (message && typeof message.type === "string" && !isExportMessage(message)) {
       broadcast(message);
     }
   });

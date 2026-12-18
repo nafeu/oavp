@@ -242,7 +242,7 @@ public class OavpEditor {
       if (isToolSwitchable()) {
         if (input.isPressed(KEY_M)) { this.switchTool(TOOL_MOVE); }
         if (input.isHoldingControl) {
-          if (input.isPressed(KEY_S)) { this.exportSketchToFile(); }
+          if (input.isPressed(KEY_S)) { requestExport(); }
 
           if (input.isPressed(KEY_1)) { presetOne(); }
           if (input.isPressed(KEY_2)) { presetTwo(); }
@@ -295,39 +295,22 @@ public class OavpEditor {
     }
   }
 
-  public void queueExportSketchToFile() {
-    EXPORT_SKETCH = true;
-  }
+  // The scene as data: what the webui saves as an export (see snapshot.pde).
+  public JSONObject buildSnapshot() {
+    JSONObject colors = new JSONObject();
+    colors.setInt("background", this.backgroundColor);
+    colors.setInt("accentA", this.accentA);
+    colors.setInt("accentB", this.accentB);
+    colors.setInt("accentC", this.accentC);
+    colors.setInt("accentD", this.accentD);
 
-  public void exportSketchToFile() {
-    println("[ oavp ] Exporting sketch to file...");
-
-    Date date = new Date();
-
-    String paletteArrayString = palette.getFormattedPaletteString(colorPaletteIndex);
-
-    saveStrings(
-      sketchPath("../tools/webui/export.txt"),
-      new String[] {
-        "//DATE:" + date,
-        "//PALETTE:" + paletteArrayString,
-        "//SEED:" + SEED,
-        "void setupSketch() {",
-        "setSketchSeed(" + SEED + ");",
-        objects.exportAllObjectData() + "}",
-        "void setupSketchPostEditor() {",
-        "editor.setPaletteByArrayString(\"" + paletteArrayString + "\");",
-        "editor.setBackgroundColor(" + str(this.backgroundColor) + ");",
-        "editor.setAccentA(" + str(this.accentA) + ");",
-        "editor.setAccentB(" + str(this.accentB) + ");",
-        "editor.setAccentC(" + str(this.accentC) + ");",
-        "editor.setAccentD(" + str(this.accentD) + ");",
-        "}",
-        "void updateSketch() {}",
-        "void drawSketch() {}",
-      }
-    );
-    save(sketchPath("../tools/webui/export.png"));
+    JSONObject snapshot = new JSONObject();
+    snapshot.setString("date", new Date().toString());
+    snapshot.setString("palette", palette.getFormattedPaletteString(colorPaletteIndex));
+    snapshot.setInt("seed", SEED);
+    snapshot.setJSONObject("colors", colors);
+    snapshot.setJSONArray("objects", objects.buildSnapshotObjects());
+    return snapshot;
   }
 
   public void switchTool(int toolId) {

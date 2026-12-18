@@ -470,12 +470,8 @@ export const SANDBOX_CONCEPT_MAPS_FILE_NAME = "concept-maps-sandbox.txt";
 export const CONCEPT_MAPS_DIR = "services/concept-maps/maps";
 export const SHARED_VALUES_FILE = "services/concept-maps/maps/shared.txt";
 export const DUMP_FILE_PATH = "preset-dump.txt";
-export const EXPORT_FILE_NAME = "export.txt";
-export const EXPORT_IMAGE_NAME = "export.png";
-export const EXPORT_FILE_DIR = "../../exports";
-export const GENOBJ_FILE_NAME = "genobj.json";
-export const IMAGE_COPY_TIMEOUT_DURATION = 500;
-export const FILE_COPY_TIMEOUT_DURATION = 500;
+// Where saved sketches live (OAVP_EXPORTS_DIR lets checks use a scratch directory).
+export const EXPORT_FILE_DIR = process.env.OAVP_EXPORTS_DIR || "../../exports";
 export const OVERRIDE_VALUES_DELIMITER = ";";
 export const PROPERTY_VALUE_DELIMITER = ":";
 export const ENTITY_NAME_REGEX = /\.add\("([^"]+)",\s*"[^"]+"\)/;

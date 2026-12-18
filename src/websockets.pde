@@ -19,15 +19,23 @@ byte[] encodePng(PImage image) throws IOException {
   return out.toByteArray();
 }
 
-void sendScreenshot() {
+// Captures the current frame as a PNG data URL (null if it fails). Must run on the draw thread.
+String captureScreenshotDataUrl() {
   try {
-    // Capture the current frame and encode it as a base64 data URL
-    String base64Image = Base64.getEncoder().encodeToString(encodePng(get()));
+    return "data:image/png;base64," + Base64.getEncoder().encodeToString(encodePng(get()));
+  } catch (Exception e) {
+    println("[ oavp ] Error capturing a screenshot: " + e.getMessage());
+    logError(e);
+    return null;
+  }
+}
 
+void sendScreenshotMessage(String dataUrl) {
+  try {
     JSONObject screenshotMessage = new JSONObject();
     screenshotMessage.setInt("v", PROTOCOL_VERSION);
     screenshotMessage.setString("type", "screenshot");
-    screenshotMessage.setString("data", "data:image/png;base64," + base64Image);
+    screenshotMessage.setString("data", dataUrl);
     screenshotMessage.setString("reason", screenshotReason != null ? screenshotReason : "update");
     if (screenshotRequestId != null) {
       screenshotMessage.setString("id", screenshotRequestId);
@@ -70,6 +78,7 @@ void webSocketServerEvent(String msg) {
   }
 
   String command = message.getString("command");
+  lastSocketMessageMillis = millis();
 
   if (command.equals("ping")) {
     // Answered right away so the webui can tell a dead connection from an idle one.
@@ -84,6 +93,9 @@ void webSocketServerEvent(String msg) {
 // A command handler can put data here to have it returned in the command's result (draw thread only).
 JSONObject socketResultData = null;
 
+// Set by a handler that will send its own result later (the export waits for the frame).
+boolean socketResultDeferred = false;
+
 // Runs on the draw thread, before the frame is updated.
 void runPendingSocketCommands() {
   JSONObject message;
@@ -96,11 +108,12 @@ void runPendingSocketCommands() {
     currentRequestCommand = command;
 
     socketResultData = null;
+    socketResultDeferred = false;
 
     try {
       boolean handled = handleSocketCommand(message);
 
-      if (id != null) {
+      if (id != null && !socketResultDeferred) {
         sendResult(id, command, handled, socketResultData, handled ? null : "Command not recognized: " + command);
       }
     } catch (Exception e) {
@@ -289,9 +302,11 @@ boolean handleSocketCommand(JSONObject message) {
     queueScreenshot();
   }
 
-  else if (command.equals("export-sketch")) {
-    editor.queueExportSketchToFile();
+  else if (command.equals("export")) {
+    // The result carries the scene and the frame that shows it, so it is sent after this frame is drawn.
+    pendingExports.add(new PendingExport(message.getString("id", null), editor.buildSnapshot()));
     queueScreenshot();
+    socketResultDeferred = true;
   }
 
   else if (command.equals("request-screenshot")) {

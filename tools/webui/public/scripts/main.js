@@ -45,6 +45,12 @@ function connectUiSocket() {
         const outcome = receivedData.ok ? 'done' : `failed (${receivedData.error})`;
         responseElement.textContent += `SKETCH @ ${new Date().toLocaleString()} : ${receivedData.command} ${outcome}\n`;
       }
+    } else if (receivedData.type === 'export-saved' || receivedData.type === 'export-failed') {
+      const responseElement = $('#response');
+      if (responseElement) {
+        const outcome = receivedData.type === 'export-saved' ? `saved ${receivedData.id}` : `failed (${receivedData.message})`;
+        responseElement.textContent += `EXPORT @ ${new Date().toLocaleString()} : ${outcome}\n`;
+      }
     } else if (receivedData.type === 'sketch-status') {
       setStatus(
         '#sketch-socket',
@@ -105,6 +111,25 @@ function sendSocketCommand({ command, ...params }) {
   if (responseElement) {
     responseElement.textContent += `SOCKET @ ${new Date().toLocaleString()} : ${command}\n`;
   }
+}
+
+// Saves what the sketch is showing into exports/ (the result also arrives as an `export-saved` message).
+// eslint-disable-next-line no-unused-vars
+function exportSketch() {
+  const responseElement = $('#response');
+
+  fetch('/api/export', { method: 'POST' })
+    .then(response => response.json())
+    .then(data => {
+      if (data.status !== 'success' && responseElement) {
+        responseElement.textContent += `EXPORT @ ${new Date().toLocaleString()} : failed (${data.message})\n`;
+      }
+    })
+    .catch(error => {
+      if (responseElement) {
+        responseElement.textContent += `EXPORT @ ${new Date().toLocaleString()} : failed (${error})\n`;
+      }
+    });
 }
 
 // eslint-disable-next-line no-unused-vars

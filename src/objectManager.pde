@@ -226,6 +226,71 @@ public class OavpObjectManager {
     editor.updateOriginalValues();
   }
 
+  // Every object as JSON: { name, shape, properties: [ { property, value }, ... ] }, in creation order. The same
+  // properties exportAllObjectData() writes as source code, without its side effects (clipboard, target.txt).
+  public JSONArray buildSnapshotObjects() {
+    JSONArray snapshotObjects = new JSONArray();
+
+    for (OavpObject object : this.activeObjects) {
+      OavpVariable variable = object.getVariable();
+      JSONArray properties = new JSONArray();
+
+      for (String rawFieldName : MODIFIER_FIELDS) {
+        String fieldName = rawFieldName.split("Mod")[0];
+
+        try {
+          addSnapshotProperty(properties, fieldName, variable.getClass().getDeclaredField(fieldName).get(variable));
+          addSnapshotProperty(properties, fieldName + "Mod", variable.getClass().getDeclaredField(fieldName + "Mod").get(variable));
+          addSnapshotProperty(properties, fieldName + "ModType", variable.getClass().getDeclaredField(fieldName + "ModType").get(variable));
+          addSnapshotProperty(properties, fieldName + "Iter", variable.getClass().getDeclaredField(fieldName + "Iter").get(variable));
+          addSnapshotProperty(properties, fieldName + "IterFunc", variable.getClass().getDeclaredField(fieldName + "IterFunc").get(variable));
+        } catch (Exception e) {
+          logError(e);
+        }
+      }
+
+      if (variable.variation != 0) {
+        addSnapshotProperty(properties, "variation", variable.getVariation());
+      }
+
+      for (HashMap.Entry<String, Object> customAttrEntry : variable.customAttrs.entrySet()) {
+        addSnapshotProperty(properties, customAttrEntry.getKey(), customAttrEntry.getValue());
+      }
+
+      addSnapshotProperty(properties, "modDelay", variable.modDelay);
+      addSnapshotProperty(properties, "i", variable.i);
+
+      JSONObject snapshotObject = new JSONObject();
+      snapshotObject.setString("name", variable.name);
+      snapshotObject.setString("shape", extractOavpClassName(object.getClass().getName()));
+      snapshotObject.setJSONArray("properties", properties);
+      snapshotObjects.append(snapshotObject);
+    }
+
+    return snapshotObjects;
+  }
+
+  private void addSnapshotProperty(JSONArray properties, String name, Object value) {
+    JSONObject property = new JSONObject();
+    property.setString("property", name);
+
+    if (value instanceof Integer) {
+      property.setInt("value", (Integer) value);
+    } else if (value instanceof Float) {
+      float floatValue = (Float) value;
+      property.setFloat("value", Float.isNaN(floatValue) || Float.isInfinite(floatValue) ? 0 : floatValue);
+    } else if (value instanceof Double) {
+      double doubleValue = (Double) value;
+      property.setDouble("value", Double.isNaN(doubleValue) || Double.isInfinite(doubleValue) ? 0 : doubleValue);
+    } else if (value instanceof Long) {
+      property.setLong("value", (Long) value);
+    } else {
+      property.setString("value", String.valueOf(value));
+    }
+
+    properties.append(property);
+  }
+
   public String exportAllObjectData() {
     StringBuilder objectData = new StringBuilder();
 

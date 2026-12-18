@@ -12,11 +12,11 @@ import {
   OVERRIDE_VALUES_DELIMITER,
   PROPERTY_VALUE_DELIMITER,
   SINGLE_LINE_PARAMETER_SET_DELIMITER,
-  GENOBJ_FILE_NAME,
   DEFAULT_CONCEPT_MAP_GENERATOR_FILTER_SET
 } from "./constants.mjs";
 
 import { getConceptMaps } from "./services/concept-maps/index.mjs";
+import { setGeneratorObject } from "./services/session/index.mjs";
 
 export const rand = (start, end, cacheId) => {
   if (!rand.cache) {
@@ -214,7 +214,7 @@ export const emitGeneratedSketchToServer = async ({ ws, options = {} }) => {
     });
   });
 
-  fs.writeFileSync(GENOBJ_FILE_NAME, JSON.stringify(objects));
+  setGeneratorObject(objects);
 
   rand.cache = {};
 
@@ -277,6 +277,7 @@ export const loadSketchDataObjectToServer = async ({ ws, sketchDataObject }) => 
 
 
   await deliverToSketch(ws, message);
+  setGeneratorObject(sketchDataObject.generatorObject);
   console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return objects;
 };
@@ -354,21 +355,6 @@ export const wsServerBroadcast = ({ message, sender, wsClients = [] }) => {
       client.send(message);
     }
   });
-};
-
-export const countFiles = (directoryPath, filePattern) => {
-  try {
-    const files = fs.readdirSync(directoryPath);
-
-    const sketchFileNumbers = files.filter((file) => {
-      return file.endsWith(filePattern);
-    }).map(file => Number(file.split('_')[0]));
-
-    return Math.max(...[...sketchFileNumbers, 0]);
-  } catch (err) {
-    console.error(`Error counting files: ${err}`);
-    return -1;
-  }
 };
 
 export const toCamelCase = str => (

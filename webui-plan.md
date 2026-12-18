@@ -60,6 +60,22 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
   way: the sketch exited on any failing command (`debugError()` calls `exit()`), and 4 of 1009 palettes aren't 5
   colors long, which crashed `shuffleAccents()` (see `docker/README.md`). Checks: `headless-checks/protocol.mjs`,
   `regenerate.mjs`, `webui.mjs`.
+- **Phase 3 (exports over the socket): done.** The `export` command makes the sketch answer with
+  `{ snapshot, image }` (the scene as data built by `OavpEditor.buildSnapshot`, plus the frame as a png data url); Ctrl+S
+  in edit mode sends the same as an `export` event. Nothing is written to disk by the sketch any more. The webui's
+  `ExportStore` (`services/export-store`) numbers and writes `exports/<n>_sketch.json` + `.png` atomically, one write at a
+  time; `POST /api/export` (the Export button) and Ctrl+S both go through it and pages get `export-saved` (never the
+  payload). The generator's last objects live in memory (`services/session`) instead of `genobj.json` and are stored in the
+  saved json as `generatorObject`, and loading a sketch makes its own `generatorObject` current. The `.txt` format is gone:
+  `sketchDataObjectToPde` (`services/sketch-data/pde.mjs`) regenerates the Processing source from the json for packaging
+  (`package.sh` no longer copies `<n>_sketch.txt`). Verified: all 24 local exports regenerate to identical source
+  (`headless-checks/pde-roundtrip.mjs`), and all 24 survive load → export in the container with the same seed, colors,
+  objects and properties (`headless-checks/export.mjs`; the camera's w/h and the background's stroke/fill are ignored
+  because load doesn't apply them and they're never drawn). `webui.mjs` also covers `/api/export`, the served picture and
+  the viewer when started with `OAVP_EXPORTS_DIR` pointing at a scratch directory. Not covered by a check: Ctrl+S itself
+  (needs a window), and running `/api/package` end to end (needs ffmpeg and the old Processing flow).
+  Still to do from this phase's original list: the legacy `.txt` → json parser (`buildSketchDataObject`) stays in
+  `filewatch-event-handlers` only for old exports, to be removed with that service in phase 4.
 
 ## Where we are today (before phase 1)
 

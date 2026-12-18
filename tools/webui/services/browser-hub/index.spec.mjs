@@ -104,6 +104,7 @@ describe("browser hub", () => {
     client.send(JSON.stringify({ command: "regenerate", seed: 4 }));
     client.send("not json");
     client.send(JSON.stringify({ nope: true }));
+    client.send(JSON.stringify({ command: "export" })); // pages use /api/export
     await waitFor(() => sketch.send.mock.calls.some(([message]) => message.command === "regenerate"));
 
     const commands = sketch.send.mock.calls.map(([message]) => message.command);
@@ -132,6 +133,8 @@ describe("browser hub", () => {
 
     sketch.emit("message", { type: "screenshot", data: "abc" });
     sketch.emit("message", { notTyped: true });
+    sketch.emit("message", { type: "export", data: { image: "huge" } });
+    sketch.emit("message", { type: "result", command: "export", ok: true, data: { image: "huge" } });
     sketch.emit("close");
 
     await waitFor(() => first.messages.length >= 3 && second.messages.length >= 3);

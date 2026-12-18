@@ -184,18 +184,19 @@ void updateEntities() {
 // Sends a screenshot to the webui if one was requested (must run on the draw thread).
 void captureRequestedScreenshot() {
   if (shouldCaptureScreenshot) {
-    sendScreenshot();
     shouldCaptureScreenshot = false;
+
+    String dataUrl = captureScreenshotDataUrl();
+
+    if (dataUrl != null) {
+      sendScreenshotMessage(dataUrl);
+    }
+    completePendingExports(dataUrl); // exports wait for this frame, they carry its picture
   }
 }
 
 // Work that must run on the main (draw) thread after a frame has been drawn.
 void runPendingFrameTasks() {
-  if (EXPORT_SKETCH) {
-    editor.exportSketchToFile();
-    EXPORT_SKETCH = false;
-  }
-
   if (shouldExit) {
     stopWebui();
     exit();

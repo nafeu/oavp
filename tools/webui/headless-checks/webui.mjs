@@ -2,6 +2,8 @@
 //   1. open the browser websocket (/ws), expect sketch-status, hello, state and a screenshot
 //   2. press "Regenerate" through POST /api/command, expect a new screenshot on /ws
 //   3. send a socket command (request-screenshot) over /ws, expect another screenshot
+//   4. with OAVP_EXPORTS_DIR set (to a scratch directory the webui was started with): POST /api/export, expect the
+//      saved json and picture, an `export-saved` message, and the sketch listed in the viewer
 // usage: node headless-checks/webui.mjs [out.png]      (webui and the sketch must already be running)
 import WebSocket from "ws";
 import fs from "fs";
@@ -59,6 +61,26 @@ try {
   ui.send(JSON.stringify({ command: "get-state", id: "page-1" }));
   await waitFor(() => seen.some((m) => m.type === "result" && m.id === "page-1" && m.ok), "the result for the page's command");
   console.log("ok  result for a page command carries its id");
+
+  if (process.env.OAVP_EXPORTS_DIR) {
+    const exportResponse = await fetch(`http://${base}/api/export`, { method: "POST" });
+    const saved = await exportResponse.json();
+    if (saved.status !== "success") throw new Error(`export failed: ${JSON.stringify(saved)}`);
+
+    await waitFor(() => seen.some((m) => m.type === "export-saved" && m.id === saved.id), "the export-saved message");
+    if (seen.some((m) => m.type === "export" || m.command === "export")) throw new Error("the export payload reached the page");
+
+    const picture = await fetch(`http://${base}/${saved.id}.png`);
+    if (picture.status !== 200 || !String(picture.headers.get("content-type")).includes("image/png")) throw new Error("the saved picture isn't served");
+
+    const sketchJson = await (await fetch(`http://${base}/${saved.id}.json`)).json();
+    if (!Array.isArray(sketchJson.objects) || sketchJson.objects.length === 0) throw new Error("the saved sketch has no objects");
+
+    const viewer = await (await fetch(`http://${base}/viewer`)).text();
+    if (!viewer.includes(saved.id)) throw new Error("the viewer doesn't list the saved sketch");
+
+    console.log(`ok  export: saved ${saved.id} (${sketchJson.objects.length} objects), picture served, viewer lists it, pages got export-saved only`);
+  }
 
   if (outPng) { fs.writeFileSync(outPng, screenshots[screenshots.length - 1]); console.log(`saved ${outPng}`); }
   process.exit(0);

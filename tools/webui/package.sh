@@ -56,7 +56,6 @@ RECORDING_FILE_TIMELAPSE=$1_raw-timelapse.mp4
 TIMELAPSE_FILE=$1_timelapse.mp4
 TIMELAPSE_VERTICAL_FILE=$1_timelapse-vertical.mp4
 BROLL_FILE=$1_broll.mp4
-SKETCH_PDE=$2.txt
 SKETCH_DATA_OBJECT=$2.json
 SKETCH_NAME=$1_$3
 ORIGINAL_IMAGE=$2.png
@@ -109,9 +108,8 @@ mkdir $NEW_PACKAGE_DIR
 echo "[ oavp:package.sh ] Moving files into package..."
 mv ./* $NEW_PACKAGE_DIR/
 
-echo "[ oavp:package.sh ] Copying export files..."
+echo "[ oavp:package.sh ] Copying export files (the sketch .pde was generated into the package files)..."
 cd $EXPORTS_DIR
-cp ./$SKETCH_PDE $NEW_PACKAGE_DIR/$1_sketch.pde
 cp ./$SKETCH_DATA_OBJECT $NEW_PACKAGE_DIR/$1_sketchDataObject.json
 cp ./$ORIGINAL_IMAGE $NEW_PACKAGE_DIR/$1_original.png
 
