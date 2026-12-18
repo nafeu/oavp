@@ -23,7 +23,7 @@
             Palette</button>
           <button class="controls-button" onclick="sendSocketCommand({ command: 'randomize-colors' })">Randomize
             Colors</button>
-          <button class="controls-button" onclick="sendSocketCommand({ command: 'dump-prefab' })">Dump Prefab</button>
+          <button class="controls-button" onclick="dumpPrefab()">Dump Prefab</button>
           <button class="controls-button" onclick="exportSketch()">Export Sketch</button>
           <% if (query && query.options==='all' ) { %>
             <button class="controls-button" onclick="alert(getCheckedConceptMaps())">Check Map Config</button>

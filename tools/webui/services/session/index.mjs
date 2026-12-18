@@ -10,3 +10,12 @@ export const setGeneratorObject = (objects) => {
 };
 
 export const getGeneratorObject = () => generatorObject;
+
+// The prefab editor's text, as built by the last "Dump Prefab" (see services/prefab).
+let prefabDump = "";
+
+export const setPrefabDump = (text) => {
+  prefabDump = String(text || "");
+};
+
+export const getPrefabDump = () => prefabDump;

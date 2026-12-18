@@ -76,6 +76,20 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
   (needs a window), and running `/api/package` end to end (needs ffmpeg and the old Processing flow).
   Still to do from this phase's original list: the legacy `.txt` → json parser (`buildSketchDataObject`) stays in
   `filewatch-event-handlers` only for old exports, to be removed with that service in phase 4.
+  Update: the parser moved to `services/sketch-data/legacy-text.mjs`, only used by `npm run migrate-exports`.
+- **Phase 4 (prefab dump and sandbox over the socket, filewatch deleted): done.** `dump-prefab` now returns the sketch's
+  objects in its result instead of writing `target.txt`; `POST /api/prefab-dump` (the Dump Prefab button) turns them
+  into presets (`services/prefab`, diffing against `OAVP_OBJECT_PROPERTIES` defaults, so `default.txt` is gone) and keeps
+  the prefab editor text in memory (`GET /api/preset-dump`, no `preset-dump.txt`). Pages get one `preset-builder-result`
+  holding every preset (it used to be one message per preset, so the data panel only ever showed the last). The
+  sandbox is a page (`/sandbox`: textarea, kept in the browser's localStorage, Ctrl/Cmd+Enter runs it) that posts the
+  concept map to `POST /api/sandbox`; a map that doesn't parse is a 400 with the reason instead of an exception. The
+  whole `filewatch-event-handlers` service, `fs.watch`, `compareFiles` and the `diff` dependency are deleted, and the
+  sketch's keyboard dumps (X, comma) only print and copy to the clipboard. `/api/sandbox` is refused for proxied
+  requests: concept map values are `eval`ed, so it stays local until a safe expression evaluator replaces `eval`
+  (needed before `oavp.nafeu.com` can offer it, phase 7). The same `eval` runs in the generator, but only on the
+  repo's own concept maps. Verified in the container with `headless-checks/webui.mjs` (prefab dump, sandbox, broken map).
+  `concept-maps-sandbox.txt` is no longer read; paste its content into the Sandbox page.
 
 ## Where we are today (before phase 1)
 

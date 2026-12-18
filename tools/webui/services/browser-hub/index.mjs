@@ -134,19 +134,13 @@ const setupBrowserHub = ({ server, sketch, allowedOrigins = [], log = console.lo
     });
   }, HEARTBEAT_INTERVAL_MS);
 
-  // Lets code that expects a `ws`-like target (the filewatch handlers) send to every browser.
-  const asClient = {
-    get readyState() { return WebSocket.OPEN; },
-    send: broadcast,
-  };
-
   const close = () => {
     clearInterval(heartbeat);
     wss.clients.forEach((client) => client.terminate());
     wss.close();
   };
 
-  return { broadcast, asClient, close, wss };
+  return { broadcast, close, wss };
 };
 
 export default setupBrowserHub;

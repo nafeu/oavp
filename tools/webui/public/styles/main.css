@@ -555,7 +555,8 @@ svg {
   box-sizing: border-box;
 }
 
-.preset-dump-textarea {
+.preset-dump-textarea,
+.sandbox-textarea {
   width: 100%;
   max-width: 100%;
   min-height: 400px;

@@ -113,6 +113,53 @@ function sendSocketCommand({ command, ...params }) {
   }
 }
 
+const logResponse = (label, text) => {
+  const responseElement = $('#response');
+  if (responseElement) {
+    responseElement.textContent += `${label} @ ${new Date().toLocaleString()} : ${text}\n`;
+  }
+};
+
+const postJson = (url, body) => fetch(url, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body || {}),
+}).then(response => response.json());
+
+// Turns the sketch's objects into prefab presets (shown in the data panel, and loaded by the prefab editor).
+// eslint-disable-next-line no-unused-vars
+function dumpPrefab() {
+  postJson('/api/prefab-dump')
+    .then(data => logResponse('PREFAB', data.message))
+    .catch(error => logResponse('PREFAB', `failed (${error})`));
+}
+
+// Sends the sandbox page's concept map to the sketch.
+// eslint-disable-next-line no-unused-vars
+function runSandbox() {
+  const textarea = $('#sandbox-concept-map');
+  if (!textarea) return;
+
+  localStorage.setItem('oavp-sandbox-concept-map', textarea.value);
+
+  postJson('/api/sandbox', { conceptMap: textarea.value })
+    .then(data => logResponse('SANDBOX', data.message))
+    .catch(error => logResponse('SANDBOX', `failed (${error})`));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const textarea = $('#sandbox-concept-map');
+  if (!textarea) return;
+
+  textarea.value = localStorage.getItem('oavp-sandbox-concept-map') || '';
+  textarea.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      runSandbox();
+    }
+  });
+});
+
 // Saves what the sketch is showing into exports/ (the result also arrives as an `export-saved` message).
 // eslint-disable-next-line no-unused-vars
 function exportSketch() {

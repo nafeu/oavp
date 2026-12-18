@@ -20,9 +20,7 @@ screenshots/
 project.todo
 screencap-code-exports/
 **/node_modules/
-**/target.txt
 **/concept-maps-sandbox.txt
-**/preset-dump.txt
 **/timelapse-export.txt
 **/test-sketch-data-obj.json
 package-export-files/

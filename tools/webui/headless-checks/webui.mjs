@@ -2,7 +2,10 @@
 //   1. open the browser websocket (/ws), expect sketch-status, hello, state and a screenshot
 //   2. press "Regenerate" through POST /api/command, expect a new screenshot on /ws
 //   3. send a socket command (request-screenshot) over /ws, expect another screenshot
-//   4. with OAVP_EXPORTS_DIR set (to a scratch directory the webui was started with): POST /api/export, expect the
+//   4. Dump Prefab (POST /api/prefab-dump): presets come back, pages get preset-builder-result, GET /api/preset-dump
+//      returns the prefab editor text; and the Sandbox (POST /api/sandbox): a concept map becomes objects, a broken
+//      one is a 400
+//   5. with OAVP_EXPORTS_DIR set (to a scratch directory the webui was started with): POST /api/export, expect the
 //      saved json and picture, an `export-saved` message, and the sketch listed in the viewer
 // usage: node headless-checks/webui.mjs [out.png]      (webui and the sketch must already be running)
 import WebSocket from "ws";
@@ -61,6 +64,32 @@ try {
   ui.send(JSON.stringify({ command: "get-state", id: "page-1" }));
   await waitFor(() => seen.some((m) => m.type === "result" && m.id === "page-1" && m.ok), "the result for the page's command");
   console.log("ok  result for a page command carries its id");
+
+  const post = async (url, body) => {
+    const response = await fetch(`http://${base}${url}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+
+    return { status: response.status, body: await response.json() };
+  };
+
+  const dump = await post("/api/prefab-dump");
+  if (dump.body.status !== "success" || dump.body.presets.length === 0) throw new Error(`prefab dump failed: ${JSON.stringify(dump)}`);
+  await waitFor(() => seen.some((m) => m.command === "preset-builder-result"), "preset-builder-result");
+  const prefabText = (await (await fetch(`http://${base}/api/preset-dump`)).json()).content;
+  if (!prefabText.startsWith("#{prefab_name}\n[{prefab_name}_a]")) throw new Error(`unexpected prefab text: ${prefabText.slice(0, 80)}`);
+  console.log(`ok  prefab dump: ${dump.body.presets.length} presets, e.g. ${dump.body.presets[0].slice(0, 70)}`);
+
+  const sandboxMap = "#sandbox\n[beam]&[beam]\n#beam\nLine_beam_nofill|x:[beam_x];z:-99999;w:300000.0;zr:5;\n#beam_x\nrand(-20000, 20000)\n";
+  const beforeSandbox = screenshots.length;
+  const sandbox = await post("/api/sandbox", { conceptMap: sandboxMap });
+  if (sandbox.body.status !== "success" || sandbox.body.data.length !== 2) throw new Error(`sandbox failed: ${JSON.stringify(sandbox)}`);
+  await waitFor(() => screenshots.length > beforeSandbox, "a screenshot after the sandbox ran");
+  const broken = await post("/api/sandbox", { conceptMap: "#sandbox\n[missing]\n" });
+  if (broken.status !== 400) throw new Error(`a broken concept map should be a 400, got ${broken.status}`);
+  console.log("ok  sandbox: concept map became 2 objects, broken map rejected with 400");
 
   if (process.env.OAVP_EXPORTS_DIR) {
     const exportResponse = await fetch(`http://${base}/api/export`, { method: "POST" });

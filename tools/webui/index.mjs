@@ -13,7 +13,6 @@ import setupExpressServer from "./services/express-server/index.mjs";
 import ExportStore from "./services/export-store/index.mjs";
 import { saveExport } from "./services/export-store/export-sketch.mjs";
 import { getGeneratorObject } from "./services/session/index.mjs";
-import setupFilewatchEventHandlers from "./services/filewatch-event-handlers/index.mjs";
 
 const sketch = new SketchClient({ url: () => config.sketchUrl, redact: redactSketchUrl });
 
@@ -24,7 +23,7 @@ const main = () => {
 
   const server = setupExpressServer(sketch, {
     store,
-    onExportSaved: ({ id }) => hub?.broadcast({ type: "export-saved", id }),
+    broadcast: (message) => hub?.broadcast(message),
   });
 
   hub = setupBrowserHub({ server, sketch, allowedOrigins: config.allowedOrigins });
@@ -44,8 +43,6 @@ const main = () => {
       hub.broadcast({ type: "export-failed", message: error.message });
     }
   });
-
-  setupFilewatchEventHandlers({ sketch, browsers: hub.asClient });
 
   sketch.start();
 

@@ -25,7 +25,7 @@ import {
 
 import testSketchDataObject from './test-sketch-data-obj.json';
 
-import { getBrollAnimationOverrides } from '../filewatch-event-handlers/helpers.mjs';
+import { getBrollAnimationOverrides } from '../sketch-data/index.mjs';
 import { BROLL_CAMERA_PRESETS, ANIMATION_SPEED_MULTIPLIER } from '../../constants.mjs';
 
 describe('generateSequence', () => {

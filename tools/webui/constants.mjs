@@ -464,20 +464,13 @@ export const OAVP_MOD_TYPES = [
 export const SINGLE_LINE_PARAMETER_SET_DELIMITER = "&";
 export const OBJECT_NAME_AND_PROPERTIES_DELIMITER = "|";
 export const OBJECT_NAME_AND_TAGS_DELIMITER = "_";
-export const DIRECTORY_PATH = "./";
-export const TARGET_FILE_NAME = "target.txt";
-export const SANDBOX_CONCEPT_MAPS_FILE_NAME = "concept-maps-sandbox.txt";
 export const CONCEPT_MAPS_DIR = "services/concept-maps/maps";
 export const SHARED_VALUES_FILE = "services/concept-maps/maps/shared.txt";
-export const DUMP_FILE_PATH = "preset-dump.txt";
 // Where saved sketches live (OAVP_EXPORTS_DIR lets checks use a scratch directory).
 export const EXPORT_FILE_DIR = process.env.OAVP_EXPORTS_DIR || "../../exports";
 export const OVERRIDE_VALUES_DELIMITER = ";";
 export const PROPERTY_VALUE_DELIMITER = ":";
-export const ENTITY_NAME_REGEX = /\.add\("([^"]+)",\s*"[^"]+"\)/;
-export const OBJECT_NAME_REGEX = /\.add\("[^"]+",\s*"([^"]+)"\)/;
 export const OBJECT_NAME_AND_SHAPE_REGEX = /objects\.add\("([^"]+)",\s*"([^"]+)"\)/;
-export const OBJECT_PROPERTIES_REGEX = /\.set\("([^"]+)",\s*([^)]+)\)/g;
 export const OBJECT_PROPERTY_KEY_AND_VALUE_REGEX = /\("([^"]+)","?([^"]+)"?\)/;
 export const COLOR_EXTRACTION_REGEX = /\((-?\d+)\)/;
 

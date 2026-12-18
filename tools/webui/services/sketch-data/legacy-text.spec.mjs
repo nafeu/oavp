@@ -1,8 +1,9 @@
-import { buildSketchDataObject, getBrollAnimationOverrides } from './helpers.mjs'
+import { buildSketchDataObject } from './legacy-text.mjs'
+import { getBrollAnimationOverrides } from './index.mjs'
 import {
   EXAMPLE_SKETCH_FILE,
   EXAMPLE_SKETCH_DATA_OBJECT
-} from './constants.mjs'
+} from './fixtures.mjs'
 
 describe('buildSketchDataObject', () => {
   describe('given a valid sketch file, upon building a sketch data object', () => {

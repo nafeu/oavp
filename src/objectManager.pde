@@ -227,7 +227,7 @@ public class OavpObjectManager {
   }
 
   // Every object as JSON: { name, shape, properties: [ { property, value }, ... ] }, in creation order. The same
-  // properties exportAllObjectData() writes as source code, without its side effects (clipboard, target.txt).
+  // properties exportAllObjectData() writes as source code, without its side effects (clipboard).
   public JSONArray buildSnapshotObjects() {
     JSONArray snapshotObjects = new JSONArray();
 
@@ -349,9 +349,6 @@ public class OavpObjectManager {
     Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
     clipboard.setContents(stringSelection, null);
 
-    String[] lines = objectData.toString().split("\n");
-    saveStrings(sketchPath("") + "../tools/webui/target.txt", lines);
-
     return objectData.toString();
   }
 
@@ -410,9 +407,6 @@ public class OavpObjectManager {
     StringSelection stringSelection = new StringSelection(objectData.toString());
     Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
     clipboard.setContents(stringSelection, null);
-
-    String[] lines = objectData.toString().split("\n");
-    saveStrings(sketchPath("") + "../tools/webui/target.txt", lines);
 
     return objectData.toString();
   }

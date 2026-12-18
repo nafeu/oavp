@@ -22,7 +22,7 @@ With a headless container running (`tools/webui` needs `npm ci` once):
 cd tools/webui
 node headless-checks/screenshot.mjs /tmp/a.png                       # request a screenshot over the forwarded port
 node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a saved export with the webui's own helper
-node headless-checks/webui.mjs /tmp/c.png                            # needs `./oavp webui` running: connect, Regenerate and a socket command through /ws, like the page does
+node headless-checks/webui.mjs /tmp/c.png                            # needs `./oavp webui` running: connect, Regenerate, a socket command, Dump Prefab and the Sandbox through the webui, like the page does
 node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, each must get an ok result
 node headless-checks/export.mjs                                      # load every saved sketch, export it back and compare (saved into a temp dir, not exports/)
 node headless-checks/protocol.mjs                                    # hello, state, results with ids, tagged screenshots, pong, errors

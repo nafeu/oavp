@@ -1,9 +1,6 @@
 import _ from "lodash";
 import shortid from "shortid";
-import * as diff from "diff";
 import { weaveTopics } from "topic-weaver";
-import fs from "fs";
-import WebSocket from "ws";
 
 import {
   OAVP_OBJECT_PROPERTIES,
@@ -85,12 +82,6 @@ export const getOverridesFromParameterSet = singleLineParameterSet => {
     });
 
   return { overrides, objectName, objectTags };
-};
-
-export const splitString = (input) => {
-  const regex = /,(?![^()]*\))/g;
-  const result = input.split(regex);
-  return result.map((item) => item.trim());
 };
 
 export const buildObjectString = (encodedParameters) => {
@@ -318,44 +309,6 @@ export const reseedSketchOnServer = async ({ ws, sketchDataObject }) => {
   console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return reseedObjects;
 }
-
-export const compareFiles = () => {
-  if (!fs.existsSync("default.txt")) {
-    console.log('Missing "default.txt" file');
-    process.exit(1);
-  }
-
-  if (!fs.existsSync("target.txt")) {
-    console.log('Missing "target.txt" file');
-    process.exit(1);
-  }
-
-  const content1 = fs.readFileSync("default.txt", "utf-8").split("\n");
-  const content2 = fs.readFileSync("target.txt", "utf-8").split("\n");
-
-  const lineDiff = diff.diffArrays(content1, content2);
-
-  let differentLines = lineDiff
-    .filter((part) => part.added || part.removed)
-    .map(
-      (part) => (part.added ? "+ " : part.removed ? "- " : "  ") + part.value,
-    );
-
-  differentLines = differentLines
-    .filter((part) => part[0] === "+")
-    .map((part) => part.substring(1).trim());
-
-  return differentLines;
-};
-
-export const wsServerBroadcast = ({ message, sender, wsClients = [] }) => {
-  const clients = Array.isArray(wsClients) ? wsClients : [wsClients];
-  clients.forEach((client) => {
-    if (client !== sender && client.readyState === WebSocket.OPEN) {
-      client.send(message);
-    }
-  });
-};
 
 export const toCamelCase = str => (
   str

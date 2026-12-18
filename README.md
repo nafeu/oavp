@@ -54,7 +54,7 @@ You can also open `src` in the Processing IDE and run it from there, or use [`pr
 
 ### The webui
 
-The webui is a node app (see `.node-version`) that serves the web app in `tools/webui` (controls, viewer, prefab editor). It generates sketches, loads saved exports and shows screenshots from the sketch. It never opens a window itself, just open the URL in a browser. Saved sketches live in `exports/` as `<n>_sketch.json` (everything needed to rebuild the sketch) and `<n>_sketch.png`; the Export button and Ctrl+S in edit mode both save through the webui (the sketch itself writes no files).
+The webui is a node app (see `.node-version`) that serves the web app in `tools/webui` (controls, viewer, prefab editor). It generates sketches, loads saved exports and shows screenshots from the sketch. It never opens a window itself, just open the URL in a browser. Saved sketches live in `exports/` as `<n>_sketch.json` (everything needed to rebuild the sketch) and `<n>_sketch.png`; the Export button and Ctrl+S in edit mode both save through the webui (the sketch itself writes no files). The Sandbox page runs a concept map you write in the browser, and Dump Prefab turns the sketch's objects into presets for the Prefab Editor; both go over the websocket too.
 
 ```
 ./oavp run --webui                    # the sketch window, plus the webui at http://127.0.0.1:3001

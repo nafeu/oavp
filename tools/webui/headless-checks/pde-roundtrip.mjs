@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 
 import { sketchDataObjectToPde } from "../services/sketch-data/pde.mjs";
-import { buildSketchDataObject } from "../services/filewatch-event-handlers/helpers.mjs";
+import { buildSketchDataObject } from "../services/sketch-data/legacy-text.mjs";
 
 const dir = process.argv[2] || "../../exports";
 

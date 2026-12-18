@@ -155,8 +155,10 @@ boolean handleSocketCommand(JSONObject message) {
   }
 
   else if (command.equals("dump-prefab")) {
-    objects.exportAllObjectData();
-    queueScreenshot();
+    // The webui turns these into prefab presets (see tools/webui/services/prefab).
+    JSONObject dump = new JSONObject();
+    dump.setJSONArray("objects", objects.buildSnapshotObjects());
+    socketResultData = dump;
   }
 
   else if (command.equals("randomize-palette")){

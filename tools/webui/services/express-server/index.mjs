@@ -11,7 +11,9 @@ import { getPrintSizeOptions } from "../print-size-info/index.mjs";
 import { generateTimelapse } from '../editor-sequence-generator/index.mjs';
 import { getConceptMapMeta } from '../concept-maps/index.mjs';
 import { requestExport } from "../export-store/export-sketch.mjs";
-import { getGeneratorObject } from "../session/index.mjs";
+import { getGeneratorObject, getPrefabDump, setPrefabDump } from "../session/index.mjs";
+import { buildPresets, buildPrefabDump } from "../prefab/index.mjs";
+import { buildSandboxObjects } from "../sandbox/index.mjs";
 import { sketchDataObjectToPde } from "../sketch-data/pde.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,8 +31,8 @@ import {
 
 const app = express();
 
-// `ws` is the SketchClient, `store` the ExportStore, `onExportSaved({ id })` tells open pages a sketch was saved.
-const setupExpressServer = (ws, { store, onExportSaved = () => {} }) => {
+// `ws` is the SketchClient, `store` the ExportStore, `broadcast(message)` sends a message to every open page.
+const setupExpressServer = (ws, { store, broadcast = () => {} }) => {
   app.set("view engine", "ejs");
   app.use(express.json());
   app.use(express.static(path.join(__dirname, "../../public")));
@@ -60,6 +62,7 @@ const setupExpressServer = (ws, { store, onExportSaved = () => {} }) => {
     res.render("viewer");
   });
   app.get("/prefab-editor", (req, res) => res.render("prefab-editor"));
+  app.get("/sandbox", (req, res) => res.render("sandbox"));
 
   app.get("/api", (req, res) => {
     res.sendStatus(200);
@@ -162,7 +165,7 @@ const setupExpressServer = (ws, { store, onExportSaved = () => {} }) => {
     try {
       const { id } = await requestExport({ sketch: ws, store, generatorObject: getGeneratorObject() });
 
-      onExportSaved({ id });
+      broadcast({ type: "export-saved", id });
       res.json({ status: "success", message: `Saved ${id}`, id });
     } catch (error) {
       console.error(`[ oavp-webui ] Export failed: ${error.message}`);
@@ -174,14 +177,63 @@ const setupExpressServer = (ws, { store, onExportSaved = () => {} }) => {
     res.json({ name: generateName() })
   });
 
-  app.get("/api/preset-dump", async (req, res) => {
+  // "Dump Prefab": the sketch reports its objects, the webui turns them into presets for the prefab editor.
+  app.post("/api/prefab-dump", async (req, res) => {
+    if (!ws.connected) {
+      res.status(503).json({ status: "failure", message: "The sketch isn't connected." });
+      return;
+    }
+
     try {
-      const presetDumpPath = path.join(__dirname, "../../preset-dump.txt");
-      const content = await fs.readFile(presetDumpPath, 'utf-8');
-      res.json({ content });
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Failed to read preset-dump.txt' });
+      const { objects } = await ws.request({ command: "dump-prefab" });
+      const presets = buildPresets(objects);
+
+      setPrefabDump(buildPrefabDump(presets));
+      broadcast({ command: "preset-builder-result", data: presets.join("\n") });
+      res.json({ status: "success", message: `Dumped ${presets.length} presets`, presets });
+    } catch (error) {
+      console.error(`[ oavp-webui ] Prefab dump failed: ${error.message}`);
+      res.status(502).json({ status: "failure", message: error.message });
+    }
+  });
+
+  app.get("/api/preset-dump", (req, res) => {
+    res.json({ content: getPrefabDump() });
+  });
+
+  // The sandbox: a concept map written in the page becomes objects in the sketch.
+  app.post("/api/sandbox", async (req, res) => {
+    // Concept map values are evaluated as javascript (`rand(1, 10)`), so only the machine running oavp may send them.
+    if (isProxiedRequest(req)) {
+      res.status(403).json({ status: "failure", message: "The sandbox is only available on the machine running oavp." });
+      return;
+    }
+
+    if (!ws.connected) {
+      res.status(503).json({ status: "failure", message: "The sketch isn't connected." });
+      return;
+    }
+
+    if (typeof req.body?.conceptMap !== "string") {
+      res.status(400).json({ status: "failure", message: "Send { conceptMap: \"...\" }." });
+      return;
+    }
+
+    let objects;
+
+    try {
+      objects = buildSandboxObjects(req.body.conceptMap);
+    } catch (error) {
+      res.status(400).json({ status: "failure", message: error.message });
+      return;
+    }
+
+    try {
+      await ws.request({ command: "sandbox", objects });
+      res.json({ status: "success", message: `Sandbox updated with ${objects.length} objects`, data: objects });
+    } catch (error) {
+      console.error(`[ oavp-webui ] Sandbox failed: ${error.message}`);
+      res.status(502).json({ status: "failure", message: error.message });
     }
   });
 
