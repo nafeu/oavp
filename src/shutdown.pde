@@ -37,7 +37,7 @@ void shutdownApplication() {
 
   println("[ oavp ] Shutting down...");
 
-  stopNodeServer();
+  stopWebui();
 
   try {
     if (minim != null) {

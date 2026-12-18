@@ -2,7 +2,7 @@
 
 Runs the real oavp sketch (Processing P3D) on a virtual display (Xvfb) with Mesa software OpenGL, so it
 needs no monitor and no desktop session. The sketch's websocket is published on `localhost:6287`, which is
-exactly where the commander (and its browser UI) already look, so the commander works unchanged.
+exactly where the webui (`./oavp webui`) looks. The container only publishes it on `127.0.0.1`.
 
 ```
 brew install colima docker && colima start      # any Docker runtime works
@@ -21,8 +21,8 @@ With a headless container running (`tools/webui` needs `npm ci` once):
 ```
 cd tools/webui
 node headless-checks/screenshot.mjs /tmp/a.png                       # request a screenshot over the forwarded port
-node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a saved export with the commander's own helper
-node headless-checks/relay.mjs /tmp/c.png                            # commander Node relay (:3002) forwards the screenshot
+node headless-checks/load.mjs ../../exports/10_sketch.json /tmp/b.png # load a saved export with the webui's own helper
+node headless-checks/webui.mjs /tmp/c.png                            # needs `./oavp webui` running: connect, Regenerate and a socket command through /ws, like the page does
 node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regenerate" commands 250ms apart, must not crash
 ```
 
@@ -32,7 +32,7 @@ node headless-checks/regenerate.mjs 40 250 /tmp/d.png                # 40 "Regen
 - A real saved export (`exports/10_sketch.json`) renders to the same composition and palette as the PNG
   rendered on the Mac.
 - A screenshot request through the published port returns a valid PNG in ~130-230 ms.
-- The commander's Node services connect to the containerised sketch and relay screenshots to their clients.
+- The webui connects to the containerised sketch (even if it starts first, or the container restarts) and relays screenshots to the browser.
 - Boot to first frame: ~0.9 s after JVM start.
 
 Software rendering speed on that machine, real scene (`10_sketch`), `--profile` numbers:
@@ -66,9 +66,11 @@ Software rendering speed on that machine, real scene (`10_sketch`), `--profile` 
 
 ## Not verified
 
-- The commander's *browser UI* was not loaded against the container. Its JavaScript hardcodes
-  `ws://localhost:6287/commands` and `ws://localhost:3002`, so it works on one machine, but it will need a
-  gateway/relative URLs before it can be served from another host.
+- The webui page was loaded in headless Chrome against the container (it connected, showed the sketch as
+  connected and rendered the screenshot), but a person has not clicked through every control.
+- Other websites can still reach `ws://127.0.0.1:6287/commands` from your browser, because the sketch's websocket
+  checks no Origin. The webui's own `/ws` does check it. A token or a loopback-only proxy in front of the sketch
+  would close this.
 - That `docker stop` runs oavp's shutdown hook (the container exits within a second, but the hook's log lines
   never show up). Nothing needs flushing in the container today.
 - The `amd64` build path (`TARGETARCH=amd64`, for an x86 homelab box) is written but has never been built.

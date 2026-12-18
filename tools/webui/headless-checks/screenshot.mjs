@@ -1,10 +1,11 @@
 // Headless check: does a screenshot request reach the sketch (e.g. the oavp-headless container) and come back?
 // usage: node headless-checks/screenshot.mjs <out.png>
 import WebSocket from "ws";
+import { config } from "../config.mjs";
 import fs from "fs";
 
 const started = Date.now();
-const ws = new WebSocket("ws://localhost:6287/commands");
+const ws = new WebSocket(config.sketchUrl);
 const timer = setTimeout(() => { console.log("TIMEOUT waiting for screenshot"); process.exit(2); }, 20000);
 
 ws.on("open", () => {

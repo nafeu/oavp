@@ -34,7 +34,16 @@ Status: **proposal, nothing implemented yet.** Written 2026-12-17 after the head
 Constraint (unchanged): stay inside what the Processing (PDE) environment allows. `.java` tabs are fine
 (`src/OavpAni.java` already exists), but no conversion to a plain Java project.
 
-## Where we are today
+## Progress
+
+- **Phase 1 (rename and serve): done on branch `feature/webui`.** The directory is `tools/webui`, the flag is
+  `--webui`, `./oavp webui` serves it standalone, there is no webview, the browser uses one same-origin `/ws`, the
+  webui binds `127.0.0.1`, the sketch port is published on `127.0.0.1` only, the webui retries until the sketch is
+  up, the websocket rejects cross-site pages, `save-sketch` is path-safe and `/api/package` is local-only with
+  validated ids. Verified against the headless container (see `tools/webui/headless-checks/webui.mjs`) and with the
+  real page in headless Chrome. `preset-builder-result` is now sent to the browsers (it used to go to the sketch).
+
+## Where we are today (before phase 1)
 
 ```
 Browser ──ws://localhost:6287──▶ sketch            (commands, direct)

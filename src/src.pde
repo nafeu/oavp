@@ -8,7 +8,7 @@
 //   defaults.pde    built-in entities and per-frame defaults
 //   camera.pde      camera + background drawing
 //   events.pde      keyboard / mouse / movie callbacks
-//   nodeServer.pde  node commander lifecycle
+//   webui.pde       webui (node) lifecycle
 //   shutdown.pde    graceful shutdown (Cmd+Q, Ctrl+C, exit())
 //   cli.pde         command line flags
 //   profiler.pde    optional frame profiler (--profile)
@@ -148,7 +148,7 @@ void draw() {
     }
     t = profileLap(PROFILE_DRAW, t);
 
-    // Capture before the editor overlay is drawn so commander previews show the sketch only.
+    // Capture before the editor overlay is drawn so webui previews show the sketch only.
     captureRequestedScreenshot();
 
     editor.drawIfEditMode();
@@ -181,7 +181,7 @@ void updateEntities() {
   }
 }
 
-// Sends a screenshot to the commander if one was requested (must run on the draw thread).
+// Sends a screenshot to the webui if one was requested (must run on the draw thread).
 void captureRequestedScreenshot() {
   if (shouldCaptureScreenshot) {
     sendScreenshot();
@@ -197,7 +197,7 @@ void runPendingFrameTasks() {
   }
 
   if (shouldExit) {
-    stopNodeServer();
+    stopWebui();
     exit();
   }
 
@@ -211,6 +211,6 @@ void runPendingFrameTasks() {
 void fatal(String where, Exception e) {
   println("[ oavp ] Error during " + where);
   debugError(e);
-  stopNodeServer();
+  stopWebui();
   exit();
 }

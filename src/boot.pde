@@ -93,9 +93,9 @@ void loadApplication() {
   bootLog("websocket server");
   setupSketchPostEditor();
 
-  if (hasFlag(FLAG_COMMANDER)) {
-    startNodeServer();
-    bootLog("node commander launched");
+  if (hasFlag(FLAG_WEBUI)) {
+    startWebui();
+    bootLog("webui launched");
   }
 
   println("[ oavp ] Initialization complete.");

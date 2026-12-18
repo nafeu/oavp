@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from 'fs/promises';
+import http from 'http';
 import { spawn } from 'child_process';
 
 import { getSketchDataObjects } from "./helpers.mjs";
@@ -14,7 +15,9 @@ import { getConceptMapMeta } from '../concept-maps/index.mjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-import { OAVP_OBJECT_PROPERTIES, WEBSERVER_PORT } from "../../constants.mjs";
+import { OAVP_OBJECT_PROPERTIES, EXPORT_FILE_DIR } from "../../constants.mjs";
+import { config } from "../../config.mjs";
+import { isSafeId, isProxiedRequest } from "./security.mjs";
 
 import {
   emitGeneratedSketchToServer,
@@ -37,7 +40,7 @@ const setupExpressServer = ws => {
 
   app.use((req, res, next) => {
     console.log(
-      `[ oavp-commander ] Received ${req.method} request at ${req.url
+      `[ oavp-webui ] Received ${req.method} request at ${req.url
       } : ${JSON.stringify(req.body).length}`,
     );
     next();
@@ -51,7 +54,7 @@ const setupExpressServer = ws => {
       console.error(err);
 
       console.log(
-        `[ oavp-commander:express-server ] Error getting export filenames...`,
+        `[ oavp-webui:express-server ] Error getting export filenames...`,
       );
     }
 
@@ -68,6 +71,14 @@ const setupExpressServer = ws => {
       command,
       ...params
     } = req.body;
+
+    if (!ws.connected) {
+      res.status(503).json({
+        status: "failure",
+        message: "The sketch isn't connected. Start oavp (or ./oavp headless) and try again.",
+      });
+      return;
+    }
 
     if (command === "refresh") {
       const objects = emitGeneratedSketchToServer({
@@ -156,29 +167,45 @@ const setupExpressServer = ws => {
   app.post("/api/save-sketch", async (req, res) => {
     const { filename, sketchDataObject } = req.body;
 
-    try {
-      await fs.writeFile(`../../exports/${filename}.json`, JSON.stringify(sketchDataObject, null, 2), 'utf-8');
+    if (!isSafeId(filename)) {
+      res.status(400).json({ error: "filename may only contain letters, numbers, - and _" });
+      return;
+    }
 
-      res.json({ message: `Saved ../../exports/${filename}.json successfully` });
+    try {
+      await fs.writeFile(path.join(EXPORT_FILE_DIR, `${filename}.json`), JSON.stringify(sketchDataObject, null, 2), 'utf-8');
+
+      res.json({ message: `Saved ${EXPORT_FILE_DIR}/${filename}.json successfully` });
     } catch (err) {
       console.error(err);
 
-      res.json({ error: err });
+      res.status(500).json({ error: String(err) });
     }
   })
 
   app.post("/api/package", async (req, res) => {
     const { sketchDataObject, exportId } = req.body;
 
-    console.log(`[ oavp-commander:package ] Generating timelapse code...`);
+    // Rewrites src/sketch.pde and launches the app, so it stays local-only until render jobs replace it.
+    if (isProxiedRequest(req)) {
+      res.status(403).json({ message: "Packaging is only available on the machine running oavp." });
+      return;
+    }
+
+    if (!isSafeId(sketchDataObject?.id) || !isSafeId(exportId)) {
+      res.status(400).json({ message: "Invalid sketch or export id." });
+      return;
+    }
+
+    console.log(`[ oavp-webui:package ] Generating timelapse code...`);
     const timelapse = generateTimelapse(sketchDataObject);
 
-    console.log(`[ oavp-commander:package ] Overwriting src/sketch.pde...`);
+    console.log(`[ oavp-webui:package ] Overwriting src/sketch.pde...`);
     await fs.writeFile(`../../src/sketch.pde`, timelapse);
 
     // res.json({ 'success': 'early short' }); return;
 
-    console.log(`[ oavp-commander:package ] Exporting social.txt for ${sketchDataObject.id}...`);
+    console.log(`[ oavp-webui:package ] Exporting social.txt for ${sketchDataObject.id}...`);
     await fs.writeFile(`../../package-export-files/${sketchDataObject.id}_social.txt`, sketchDataObject.socialMediaTextContent);
 
 
@@ -199,12 +226,12 @@ const setupExpressServer = ws => {
     });
 
     child.on('error', (error) => {
-      console.error(`[ oavp-commander:package ] Failed to run package.sh: ${error}`);
+      console.error(`[ oavp-webui:package ] Failed to run package.sh: ${error}`);
       res.status(500).json({ message: 'Failed to run package.sh.' });
     });
 
     child.on('close', (code) => {
-      console.log(`[ oavp-commander:package ] Package creation concluded.`);
+      console.log(`[ oavp-webui:package ] Package creation concluded.`);
       if (code === 0) {
         res.json({ message: 'package.sh script executed successfully.' });
       } else {
@@ -213,13 +240,26 @@ const setupExpressServer = ws => {
     });
   })
 
-  const server = app.listen(WEBSERVER_PORT, () => {
+  const server = http.createServer(app);
+
+  server.on("error", (error) => {
+    if (error.code === "EADDRINUSE") {
+      console.error(`[ oavp-webui:webserver ] Port ${config.port} is already in use (is the webui already running?).`);
+      process.exit(1);
+    }
+
+    throw error;
+  });
+
+  server.listen(config.port, config.host, () => {
     console.log(
-      `[ oavp-commander:webserver ] Webserver is running at http://localhost:${WEBSERVER_PORT}`,
+      `[ oavp-webui:webserver ] Webui is running at http://${config.host}:${config.port}`,
     );
   });
 
   server.setTimeout(900000);
+
+  return server;
 };
 
 export default setupExpressServer;

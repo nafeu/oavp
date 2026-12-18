@@ -15,68 +15,60 @@ window.oavpObjectProperties.forEach(({ id, type }) => {
   oavpObjectPropertiesTypeMapping[id] = type;
 });
 
-let sketchSocket;
+// One websocket to the webui (same origin, so it also works behind a proxy/tunnel). The webui forwards
+// commands to the sketch and sends back screenshots plus the sketch's connection status.
+let uiSocket = null;
+let uiSocketRetryMs = 500;
 
-try {
-  sketchSocket = new WebSocket('ws://localhost:6287/commands');
-} catch (err) {
-  console.log(`[ oavp-commander] Cannot connect to processing editor websocket server...`);
+const setStatus = (id, text) => {
+  const element = $(id);
+  if (element) element.textContent = text;
+};
+
+function connectUiSocket() {
+  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+
+  uiSocket = new WebSocket(`${protocol}://${window.location.host}/ws`);
+
+  uiSocket.addEventListener('open', () => {
+    uiSocketRetryMs = 500;
+    setStatus('#webui-socket', '[ webui ] WebSocket connection opened.');
+  });
+
+  uiSocket.addEventListener('message', (event) => {
+    const dataElement = $('#data');
+    const receivedData = JSON.parse(event.data);
+
+    if (receivedData.type === 'sketch-status') {
+      setStatus(
+        '#sketch-socket',
+        receivedData.connected ? '[ sketch ] Connected.' : '[ sketch ] Not connected, waiting for oavp to start...'
+      );
+    } else if (receivedData.command === 'preset-builder-result' && dataElement) {
+      dataElement.textContent = receivedData.data;
+    } else if (receivedData.type === 'screenshot') {
+      // Display the screenshot
+      const previewImage = $('#sketch-preview-image');
+      if (previewImage && receivedData.data) {
+        previewImage.src = receivedData.data;
+        previewImage.style.display = 'block';
+      }
+    }
+  });
+
+  uiSocket.addEventListener('error', () => {
+    setStatus('#webui-socket', '[ webui ] WebSocket error.');
+  });
+
+  uiSocket.addEventListener('close', () => {
+    setStatus('#webui-socket', '[ webui ] WebSocket connection closed, reconnecting...');
+    setStatus('#sketch-socket', '');
+    setTimeout(connectUiSocket, uiSocketRetryMs);
+    uiSocketRetryMs = Math.min(uiSocketRetryMs * 2, 5000);
+  });
 }
 
-sketchSocket.addEventListener('open', () => {
-  const element = $('#sketch-socket');
-  if (element) element.textContent = "[ socket ] WebSocket connection opened.";
-  // Request initial screenshot immediately upon connection
-  sketchSocket.send(JSON.stringify({ command: 'request-screenshot' }));
-});
-
-sketchSocket.addEventListener('message', (event) => {
-  const receivedData = JSON.parse(event.data);
-  console.log('Received:', receivedData);
-});
-
-sketchSocket.addEventListener('error', () => {
-  const element = $('#sketch-socket');
-  if (element) element.textContent = "[ socket ] WebSocket error.";
-});
-
-sketchSocket.addEventListener('close', () => {
-  const element = $('#sketch-socket');
-  if (element) element.textContent = "[ socket ] WebSocket connection closed.";
-});
-
-const commanderSocket = new WebSocket('ws://localhost:3002');
-
-commanderSocket.addEventListener('open', () => {
-  const element = $('#commander-socket');
-  if (element) element.textContent = "[ commander ] WebSocket connection opened.";
-});
-
-commanderSocket.addEventListener('message', (event) => {
-  const dataElement = $('#data');
-  const receivedData = JSON.parse(event.data);
-
-  if (receivedData.command === 'preset-builder-result' && dataElement) {
-    dataElement.textContent = receivedData.data;
-  } else if (receivedData.type === 'screenshot') {
-    // Display the screenshot
-    const previewImage = $('#sketch-preview-image');
-    if (previewImage && receivedData.data) {
-      previewImage.src = receivedData.data;
-      previewImage.style.display = 'block';
-    }
-  }
-});
-
-commanderSocket.addEventListener('error', () => {
-  const element = $('#commander-socket');
-  if (element) element.textContent = "[ commander ] WebSocket error.";
-});
-
-commanderSocket.addEventListener('close', () => {
-  const element = $('#commander-socket');
-  if (element) element.textContent = "[ commander ] WebSocket connection closed.";
-});
+connectUiSocket();
 
 // eslint-disable-next-line no-unused-vars
 function debounce(func, delay) {
@@ -93,7 +85,14 @@ function debounce(func, delay) {
 
 function sendSocketCommand({ command, ...params }) {
   const responseElement = $('#response');
-  sketchSocket.send(JSON.stringify({ command, ...params }));
+  if (!uiSocket || uiSocket.readyState !== WebSocket.OPEN) {
+    if (responseElement) {
+      responseElement.textContent += `SOCKET @ ${new Date().toLocaleString()} : ${command} not sent, the webui connection is closed\n`;
+    }
+    return;
+  }
+
+  uiSocket.send(JSON.stringify({ command, ...params }));
   if (responseElement) {
     responseElement.textContent += `SOCKET @ ${new Date().toLocaleString()} : ${command}\n`;
   }

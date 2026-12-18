@@ -115,7 +115,7 @@ export const handlePresetEvent = ({ wsClients }) => {
 
       // If we have a complete preset output, collect it (for exportAllObjectData format)
       if (presetOutput.includes('|') && presetOutput.length > 1) {
-        console.log(`[ oavp-commander:preset-event ] Added preset: ${presetOutput}`);
+        console.log(`[ oavp-webui:preset-event ] Added preset: ${presetOutput}`);
         wsServerBroadcast({
           message: JSON.stringify({
             command: "preset-builder-result",
@@ -131,7 +131,7 @@ export const handlePresetEvent = ({ wsClients }) => {
 
   // Write any remaining preset output (for exportObjectData format where .set() calls are on separate lines)
   if (presetOutput && presetOutput.length > 0) {
-    console.log(`[ oavp-commander:preset-event ] Added preset: ${presetOutput}`);
+    console.log(`[ oavp-webui:preset-event ] Added preset: ${presetOutput}`);
     wsServerBroadcast({
       message: JSON.stringify({
         command: "preset-builder-result",
@@ -198,11 +198,11 @@ export const handleExportFileEvent = () => {
       fs.writeFileSync(destinationFilePath, finalContent);
 
       console.log(
-        `[ oavp-commander:file-copy ] File copied with genObj successfully to ${destinationFilePath}`,
+        `[ oavp-webui:file-copy ] File copied with genObj successfully to ${destinationFilePath}`,
       );
     } catch (err) {
       console.error(
-        `[ oavp-commander:file-copy ] Error writing to the destination file: ${err}`,
+        `[ oavp-webui:file-copy ] Error writing to the destination file: ${err}`,
       );
     }
 
@@ -223,11 +223,11 @@ export const handleExportImageEvent = () => {
     ncp(EXPORT_IMAGE_NAME, destinationFilePath, function (err) {
       if (err) {
         console.error(
-          `[ oavp-commander:image-copy ] Error writing to the destination file: ${err}`,
+          `[ oavp-webui:image-copy ] Error writing to the destination file: ${err}`,
         );
       }
       console.log(
-        `[ oavp-commander:image-copy ] Image copied successfully to ${destinationFilePath}`,
+        `[ oavp-webui:image-copy ] Image copied successfully to ${destinationFilePath}`,
       );
     });
 
@@ -427,7 +427,7 @@ export const handleSandboxConceptMapsFileEvent = wsClients => {
   });
 
   if (issues.length > 0) {
-    console.log(`[ oavp-commander:filewatch-event-handlers ] Issues in sandbox concept map:`)
+    console.log(`[ oavp-webui:filewatch-event-handlers ] Issues in sandbox concept map:`)
     console.log(JSON.stringify(issues, null, 2));
   }
 
@@ -449,7 +449,7 @@ export const handleSandboxConceptMapsFileEvent = wsClients => {
     });
   });
 
-  console.log(`[ oavp-commander:sandbox-event ] Emitting sandbox update...`);
+  console.log(`[ oavp-webui:sandbox-event ] Emitting sandbox update...`);
   wsServerBroadcast({
     message: JSON.stringify({
       command: "sandbox",

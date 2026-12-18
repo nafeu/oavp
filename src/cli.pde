@@ -2,11 +2,11 @@
 // processing-java and lands in PApplet's `args` field. Normally you don't call
 // processing-java directly, use ./oavp (see `./oavp help`). Equivalent:
 //
-//   processing-java --sketch=src --run --display=2 --size=3840x2160 --smooth=4 --commander --no-edit
+//   processing-java --sketch=src --run --display=2 --size=3840x2160 --smooth=4 --webui --no-edit
 
 final String FLAG_NO_EDIT = "--no-edit";       // start with the editor hidden
 final String FLAG_NO_AUDIO = "--no-audio";   // don't open the audio input (also the automatic fallback when there is none)
-final String FLAG_COMMANDER = "--commander";   // also launch the node commander
+final String FLAG_WEBUI = "--webui";           // also launch the webui (node, serves the web app)
 final String FLAG_DISPLAY = "--display";       // --display=N, fullscreen display (default 1)
 final int DEFAULT_DISPLAY = 1;
 final String FLAG_SIZE = "--size";             // --size=WxH, windowed at a fixed size (e.g. 3840x2160 for a 4K export)

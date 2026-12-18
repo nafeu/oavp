@@ -1,12 +1,13 @@
 // Headless check: load a saved export into the running sketch using the commander's own helper and capture the result.
 // usage: node headless-checks/load.mjs ../../exports/10_sketch.json <out.png>
 import WebSocket from "ws";
+import { config } from "../config.mjs";
 import fs from "fs";
 import { loadSketchDataObjectToServer } from "../helpers.mjs";
 
 const [, , exportJson, outPng] = process.argv;
 const sketchDataObject = JSON.parse(fs.readFileSync(exportJson, "utf8"));
-const ws = new WebSocket("ws://localhost:6287/commands");
+const ws = new WebSocket(config.sketchUrl);
 const started = Date.now();
 let loadSentAt = null;
 let last = null;

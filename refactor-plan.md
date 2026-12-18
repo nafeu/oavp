@@ -1,5 +1,8 @@
 # oavp refactor plan
 
+> Historical. The commander was later renamed the **webui** (`--commander` is now `--webui`, `tools/commander` is
+> `tools/webui`). See `webui-plan.md`.
+
 Goals: a cleaner and more manageable `src.pde`, a smoother CLI workflow, and a faster boot.
 Constraint: stay inside what the Processing (PDE) environment allows. No conversion to plain `.java` projects.
 

@@ -5,6 +5,8 @@ import { weaveTopics } from "topic-weaver";
 import fs from "fs";
 import WebSocket from "ws";
 
+import { config } from "./config.mjs";
+
 import {
   OAVP_OBJECT_PROPERTIES,
   OBJECT_NAME_AND_PROPERTIES_DELIMITER,
@@ -12,7 +14,6 @@ import {
   OVERRIDE_VALUES_DELIMITER,
   PROPERTY_VALUE_DELIMITER,
   SINGLE_LINE_PARAMETER_SET_DELIMITER,
-  SKETCH_WEBSOCKET_SERVER_URL,
   GENOBJ_FILE_NAME,
   DEFAULT_CONCEPT_MAP_GENERATOR_FILTER_SET
 } from "./constants.mjs";
@@ -68,7 +69,7 @@ export const getOverridesFromParameterSet = singleLineParameterSet => {
 
       if (objectProperty === null || objectProperty === undefined) {
         console.log(
-          `[ oavp-commander:error ] Cannot match property: ${property}`,
+          `[ oavp-webui:error ] Cannot match property: ${property}`,
         );
       } else {
         const isString =
@@ -178,7 +179,7 @@ export const getAllEncodedParameters = options => {
 
 export const emitGeneratedSketchToServer = ({ ws, options = {} }) => {
   console.log(
-    `[ oavp-commander ] Emitting generated sketch to ${SKETCH_WEBSOCKET_SERVER_URL}`,
+    `[ oavp-webui ] Emitting generated sketch to ${config.sketchUrl}`,
   );
 
   const allEncodedParameters = getAllEncodedParameters(options);
@@ -216,13 +217,13 @@ export const emitGeneratedSketchToServer = ({ ws, options = {} }) => {
   const stringifiedMessage = JSON.stringify(message);
 
   ws.send(stringifiedMessage);
-  console.log(`[ oavp-commander ] WebSocket command sent: ${message.command}`);
+  console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return objects;
 };
 
 export const loadSketchDataObjectToServer = ({ ws, sketchDataObject }) => {
   console.log(
-    `[ oavp-commander ] Loading sketchDataObject to ${SKETCH_WEBSOCKET_SERVER_URL}`,
+    `[ oavp-webui ] Loading sketchDataObject to ${config.sketchUrl}`,
   );
 
   const objects = sketchDataObject.objects.map(({ shape, name, properties }) => {
@@ -268,13 +269,13 @@ export const loadSketchDataObjectToServer = ({ ws, sketchDataObject }) => {
   const stringifiedMessage = JSON.stringify(message);
 
   ws.send(stringifiedMessage);
-  console.log(`[ oavp-commander ] WebSocket command sent: ${message.command}`);
+  console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return objects;
 };
 
 export const reseedSketchOnServer = ({ ws, sketchDataObject }) => {
   console.log(
-    `[ oavp-commander ] Re-seeding sketchDataObject to ${SKETCH_WEBSOCKET_SERVER_URL}`,
+    `[ oavp-webui ] Re-seeding sketchDataObject to ${config.sketchUrl}`,
   );
 
   const reseedObjects = sketchDataObject.generatorObject.map(({ oavpObject, params, id }) => {
@@ -306,7 +307,7 @@ export const reseedSketchOnServer = ({ ws, sketchDataObject }) => {
   const stringifiedMessage = JSON.stringify(message);
 
   ws.send(stringifiedMessage);
-  console.log(`[ oavp-commander ] WebSocket command sent: ${message.command}`);
+  console.log(`[ oavp-webui ] WebSocket command sent: ${message.command}`);
   return reseedObjects;
 }
 

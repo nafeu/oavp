@@ -1,13 +1,14 @@
 // Headless check: hammer the sketch with the commander's "Regenerate" command and confirm it keeps drawing.
 // usage: node headless-checks/regenerate.mjs [count=30] [intervalMs=250] [out.png]
 import WebSocket from "ws";
+import { config } from "../config.mjs";
 import fs from "fs";
 import { emitGeneratedSketchToServer } from "../helpers.mjs";
 
 const count = Number(process.argv[2] || 30);
 const intervalMs = Number(process.argv[3] || 250);
 const outPng = process.argv[4];
-const ws = new WebSocket("ws://localhost:6287/commands");
+const ws = new WebSocket(config.sketchUrl);
 let screenshots = 0;
 let last = null;
 let sent = 0;

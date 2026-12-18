@@ -39,31 +39,40 @@ The first `./oavp run` creates `src/sketch.pde` from `sample-sketch.txt` for you
 ./oavp run --smooth 4           # anti-aliasing samples (default 8, 0 turns it off)
 ./oavp run --no-edit            # start with the editor hidden (edit mode is on by default)
 ./oavp run --no-audio           # don't open the audio input (no mic prompt)
-./oavp run --commander          # also start the node commander (off by default)
+./oavp run --webui              # also serve the web app (off by default)
 ./oavp run --profile            # print per-frame timings every 5s
 ./oavp build                    # compile check only, no window
+./oavp webui                    # serve the web app for a sketch that is already running
 ./oavp doctor                   # check processing-java, libraries and node
 ./oavp export                   # export a standalone macOS app
 ./oavp help                     # full option list
 ```
 
-Quit with `cmd + q` or `ctrl + c`. Both shut the sketch (and the commander, if it was started) down cleanly. Set `OAVP_DRY_RUN=1` to print the underlying `processing-java` command instead of running it.
+Quit with `cmd + q` or `ctrl + c`. Both shut the sketch (and the webui, if it was started) down cleanly. Set `OAVP_DRY_RUN=1` to print the underlying `processing-java` command instead of running it.
 
 You can also open `src` in the Processing IDE and run it from there, or use [`processing-sublime`](https://github.com/b-g/processing-sublime) or this [vscode plugin](https://marketplace.visualstudio.com/items?itemName=Tobiah.language-pde).
 
-### The commander
+### The webui
 
-The commander is a node app (see `.node-version`) that talks to the sketch over websockets. It generates sketches, loads saved exports and shows screenshots in a browser UI.
+The webui is a node app (see `.node-version`) that serves the web app in `tools/webui` (controls, viewer, prefab editor). It generates sketches, loads saved exports and shows screenshots from the sketch. It never opens a window itself, just open the URL in a browser.
 
 ```
-./oavp run --commander          # starts the sketch and the commander together
+./oavp run --webui                    # the sketch window, plus the webui at http://127.0.0.1:3001
+./oavp webui                          # only the webui, for a sketch that is already running (or the headless container)
+./oavp webui --port 4000              # other port (or OAVP_WEBUI_PORT)
+./oavp webui --sketch-url ws://127.0.0.1:6287/commands   # where the sketch is (or OAVP_SKETCH_URL)
 ```
 
-The first run installs its npm dependencies. The UI is served at `http://localhost:3001`. You can also start it by hand with `cd tools/webui && npm ci && npm start`.
+- The first run installs its npm dependencies.
+- The browser only talks to the webui, over one websocket on the same origin (`/ws`). The webui passes commands on to the sketch and sends screenshots back.
+- The webui can start before the sketch and keeps retrying until it is up, and it reconnects if the sketch restarts. The page shows whether the sketch is connected (add `?options=all` to see the status lines).
+- It listens on `127.0.0.1` only. To expose it, set `OAVP_WEBUI_HOST` deliberately, and put authentication in front of it (the plan is a Cloudflare tunnel with Access, see `webui-plan.md`).
+- Packaging a sketch from the viewer (`/api/package`) only works for requests made directly on this machine, not through a proxy or tunnel.
+- The websocket only accepts pages from its own origin, so other websites can't drive your sketch through it. Set `OAVP_WEBUI_ALLOWED_ORIGINS` (comma separated) to allow another.
 
 ## Headless mode (no display)
 
-`./oavp headless` runs the real sketch inside a Linux container on a virtual display with software OpenGL. It needs no monitor or desktop session, so it also works on a server. The sketch's websocket is published on `localhost:6287`, which is where the commander already looks, so the commander works with it unchanged.
+`./oavp headless` runs the real sketch inside a Linux container on a virtual display with software OpenGL. It needs no monitor or desktop session, so it also works on a server. The sketch's websocket is published on `127.0.0.1:6287` (this machine only), which is where the webui looks by default.
 
 ```
 brew install colima docker && colima start   # once; any Docker runtime works
@@ -76,9 +85,8 @@ brew install colima docker && colima start   # once; any Docker runtime works
 - Options: `--size WxH` (default 1920x1080, 16:9), `--smooth N` (default 8, 2 to 4 is faster with software rendering) and `--profile`.
 - The sketch runs with `--no-audio --no-edit`, so there's no editor overlay and the audio analysis stays silent.
 - The repo is mounted into the container and your Processing `libraries` folder is mounted read-only.
-- To drive it, start the commander on the host with `cd tools/webui && npm ci && npm start`, or run the protocol checks in `tools/webui/headless-checks/`. Both request screenshots from the container's sketch.
+- To drive it, run `./oavp webui` on the host and open `http://127.0.0.1:3001`. The protocol checks in `tools/webui/headless-checks/` talk to the container too. The webui can start before the container or restart without it.
 - Software rendering is much slower than a GPU. On an Apple M4 Pro, a real scene ran at about 28 fps at 1080x864 (smoothing 8) and about 11 fps at 3840x2160 (smoothing 2). That's plenty for static exports and slow for heavy 3D animation.
-- The commander's browser UI hasn't been tested against the container. Its URLs are hardcoded to `localhost`.
 
 More detail and known caveats are in [`docker/README.md`](docker/README.md).
 

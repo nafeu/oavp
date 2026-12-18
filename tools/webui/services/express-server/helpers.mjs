@@ -36,13 +36,13 @@ export const getSketchDataObjects = async () => {
         const jsonExists = await fileExists(jsonFilePath)
 
         if (jsonExists) {
-          console.log(`[ oavp-commader:load-sketch-data-objects ] loading ${filename}.json`);
+          console.log(`[ oavp-webui:load-sketch-data-objects ] loading ${filename}.json`);
           const jsonContent = await fs.readFile(jsonFilePath, 'utf-8');
           const jsonData = JSON.parse(jsonContent);
 
           sketchDataObjects[filename] = jsonData;
         } else {
-          console.log(`[ oavp-commader:load-sketch-data-objects ] ${filename}.json does not exist, constructing...`);
+          console.log(`[ oavp-webui:load-sketch-data-objects ] ${filename}.json does not exist, constructing...`);
           const data = await fs.readFile(textFilePath, 'utf8');
           const jsonData = buildSketchDataObject(data);
           sketchDataObjects[filename] = jsonData;
@@ -50,7 +50,7 @@ export const getSketchDataObjects = async () => {
           await fs.writeFile(jsonFilePath, JSON.stringify(jsonData), 'utf-8');
         }
       } catch (err) {
-        console.error(`[ oavp-commander:express-server ] Error building sketchDataObjects`, err);
+        console.error(`[ oavp-webui:express-server ] Error building sketchDataObjects`, err);
       }
     }
 
@@ -72,7 +72,7 @@ export const getSketchDataObjects = async () => {
 
     return sketchDataObjects;
   } catch (error) {
-    console.error('[ oavp-commander:express-server ] Error:', error);
+    console.error('[ oavp-webui:express-server ] Error:', error);
   }
 
   return {}

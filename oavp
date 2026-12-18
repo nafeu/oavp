@@ -23,6 +23,7 @@ Commands:
   run [options]   Launch the sketch (default command)
   build           Compile only (headless check, no window)
   headless [opts] Run the sketch in a Linux container with no display (see below)
+  webui [options] Serve the web app (controls, viewer, prefab editor) for a running sketch
   doctor          Check that everything oavp needs is installed
   export          Export a standalone macOS app (tools/scripts/export-app.sh)
   help            Show this message
@@ -31,7 +32,7 @@ Run options:
   --display N     Fullscreen on display N (default 1)
   --size WxH      Fixed-size window instead of fullscreen, e.g. 3840x2160 for a 4K export
   --smooth N      Anti-aliasing samples: 0 (off), 2, 3, 4 or 8 (default 8)
-  --commander     Also launch the node commander (off by default)
+  --webui         Also serve the web app, at http://127.0.0.1:3001 (off by default)
   --no-audio      Don't open the audio input (no mic prompt, analysis stays silent)
   --profile       Print per-frame timing (update/draw/editor) every 5s
   --no-edit       Start with the editor hidden (edit mode is on by default)
@@ -42,14 +43,20 @@ Headless options (needs Docker, e.g. `brew install colima docker && colima start
   --detach        Run in the background (container name: oavp-headless)
   --rebuild       Rebuild the image first
   stop            ./oavp headless stop   (stop a detached container)
-  The sketch's websocket is published on localhost:6287, so the commander works unchanged.
+  The sketch's websocket is published on 127.0.0.1:6287 only, run `./oavp webui` to use it.
+
+Webui options (the web app; it connects to the sketch, retrying until it is up):
+  --port N        Port to serve on (default 3001, or OAVP_WEBUI_PORT)
+  --host H        Address to bind (default 127.0.0.1, or OAVP_WEBUI_HOST)
+  --sketch-url U  Sketch websocket (default ws://127.0.0.1:6287/commands, or OAVP_SKETCH_URL)
 
 Examples:
   ./oavp
-  ./oavp run --display 2 --commander
+  ./oavp run --display 2 --webui
   ./oavp run --smooth 4
   ./oavp run --no-edit
   ./oavp headless --size 3840x2160 --smooth 2 --detach
+  ./oavp webui
 
 Set OAVP_DRY_RUN=1 to print the processing-java command instead of running it.
 EOF
@@ -85,17 +92,17 @@ ensure_sketch_file() {
   fi
 }
 
-ensure_commander_ready() {
-  command -v node >/dev/null 2>&1 || fail "--commander needs node (see .node-version)."
-  command -v npm  >/dev/null 2>&1 || fail "--commander needs npm."
+ensure_webui_ready() {
+  command -v node >/dev/null 2>&1 || fail "the webui needs node (see .node-version)."
+  command -v npm  >/dev/null 2>&1 || fail "the webui needs npm."
   if [[ ! -d "$WEBUI_DIR/node_modules" ]]; then
-    log "Installing commander dependencies (first run)..."
+    log "Installing webui dependencies (first run)..."
     (cd "$WEBUI_DIR" && npm ci --no-audit --no-fund)
   fi
 }
 
 cmd_run() {
-  local sketch_args=() use_commander=0
+  local sketch_args=() use_webui=0
 
   while (($#)); do
     case "$1" in
@@ -117,7 +124,7 @@ cmd_run() {
       --size=*)
         [[ "${1#--size=}" =~ ^[0-9]+x[0-9]+$ ]] || fail "--size needs WxH, e.g. --size=3840x2160"
         sketch_args+=("$1"); shift ;;
-      --commander) use_commander=1; sketch_args+=("$1"); shift ;;
+      --webui) use_webui=1; sketch_args+=("$1"); shift ;;
       --no-edit|--profile|--no-audio) sketch_args+=("$1"); shift ;;
       *) fail "unknown option for run: $1 (see ./oavp help)" ;;
     esac
@@ -132,7 +139,7 @@ cmd_run() {
     fail "missing Processing libraries: $(echo $missing). Install them via Sketch > Import Library (run ./oavp doctor)."
   fi
 
-  ((use_commander)) && ensure_commander_ready
+  ((use_webui)) && ensure_webui_ready
 
   # Flags must come after --run, processing-java forwards them to the sketch.
   local cmd=(processing-java "--sketch=$SKETCH_DIR" --run ${sketch_args[@]+"${sketch_args[@]}"})
@@ -196,7 +203,7 @@ cmd_headless() {
     fail "$HEADLESS_NAME is already running (./oavp headless stop)."
   fi
 
-  local run_args=(--rm --name "$HEADLESS_NAME" -p 6287:6287
+  local run_args=(--rm --name "$HEADLESS_NAME" -p 127.0.0.1:6287:6287
     -v "$ROOT:/work"
     -v "$(sketchbook_dir)/libraries:/root/sketchbook/libraries:ro")
   if ((detach)); then
@@ -212,8 +219,43 @@ cmd_headless() {
     return 0
   fi
 
-  log "Launching headless oavp (websocket on localhost:6287)..."
+  log "Launching headless oavp (websocket on 127.0.0.1:6287, run ./oavp webui to use it)..."
   exec "${cmd[@]}"
+}
+
+cmd_webui() {
+  while (($#)); do
+    case "$1" in
+      --port)
+        [[ $# -ge 2 && "$2" =~ ^[0-9]+$ ]] || fail "--port needs a number, e.g. --port 3001"
+        export OAVP_WEBUI_PORT="$2"; shift 2 ;;
+      --port=*)
+        [[ "${1#--port=}" =~ ^[0-9]+$ ]] || fail "--port needs a number, e.g. --port=3001"
+        export OAVP_WEBUI_PORT="${1#--port=}"; shift ;;
+      --host)
+        [[ $# -ge 2 ]] || fail "--host needs an address, e.g. --host 127.0.0.1"
+        export OAVP_WEBUI_HOST="$2"; shift 2 ;;
+      --host=*) export OAVP_WEBUI_HOST="${1#--host=}"; shift ;;
+      --sketch-url)
+        [[ $# -ge 2 && "$2" =~ ^wss?:// ]] || fail "--sketch-url needs a websocket url, e.g. ws://127.0.0.1:6287/commands"
+        export OAVP_SKETCH_URL="$2"; shift 2 ;;
+      --sketch-url=*)
+        [[ "${1#--sketch-url=}" =~ ^wss?:// ]] || fail "--sketch-url needs a websocket url, e.g. ws://127.0.0.1:6287/commands"
+        export OAVP_SKETCH_URL="${1#--sketch-url=}"; shift ;;
+      *) fail "unknown option for webui: $1 (see ./oavp help)" ;;
+    esac
+  done
+
+  ensure_webui_ready
+
+  if [[ "${OAVP_DRY_RUN:-}" == "1" ]]; then
+    echo "cd $WEBUI_DIR && node index.mjs (port ${OAVP_WEBUI_PORT:-3001}, host ${OAVP_WEBUI_HOST:-127.0.0.1}, sketch ${OAVP_SKETCH_URL:-ws://127.0.0.1:6287/commands})"
+    return 0
+  fi
+
+  log "Starting the webui (ctrl + c to stop)..."
+  cd "$WEBUI_DIR"
+  exec node index.mjs
 }
 
 cmd_build() {
@@ -254,7 +296,7 @@ cmd_doctor() {
     warn "src/sketch.pde (./oavp run creates it from sample-sketch.txt)"
   fi
 
-  echo "  -- optional, only needed for --commander --"
+  echo "  -- optional, only needed for the webui (--webui, ./oavp webui) --"
   if command -v node >/dev/null 2>&1; then
     local want="" have
     [[ -f "$ROOT/.node-version" ]] && want="$(tr -d 'v \n' < "$ROOT/.node-version")"
@@ -268,9 +310,9 @@ cmd_doctor() {
     echo "  note     node not found"
   fi
   if [[ -d "$WEBUI_DIR/node_modules" ]]; then
-    ok "commander dependencies"
+    ok "webui dependencies"
   else
-    echo "  note     commander dependencies not installed (./oavp run --commander does it)"
+    echo "  note     webui dependencies not installed (./oavp webui or --webui installs them)"
   fi
 
   if ((problems)); then
@@ -295,6 +337,7 @@ case "$command_name" in
   run)             cmd_run "$@" ;;
   build)           cmd_build ;;
   headless)        cmd_headless "$@" ;;
+  webui)           cmd_webui "$@" ;;
   doctor)          cmd_doctor ;;
   export)          cmd_export ;;
   help|-h|--help)  usage ;;
