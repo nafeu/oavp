@@ -32,3 +32,4 @@ package-export-files/
 exports/
 **/packages
 **/sandbox.txt
+.oavp-token

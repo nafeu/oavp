@@ -174,5 +174,7 @@ void loadEditor() {
 }
 
 void startWebsocketServer() {
-  server = new WebsocketServer(context, oavp.WEBSOCKET_PORT, "/commands");
+  // Jetty logs the path it serves at, which contains the token (see token.pde). Keep INFO out of the console.
+  System.setProperty("org.slf4j.simpleLogger.log.org.eclipse.jetty", "warn");
+  server = new WebsocketServer(context, oavp.WEBSOCKET_PORT, websocketPath());
 }

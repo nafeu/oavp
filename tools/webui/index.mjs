@@ -1,4 +1,4 @@
-import { config } from "./config.mjs";
+import { config, redactSketchUrl } from "./config.mjs";
 import { runDebugScript } from "./debug.mjs";
 
 if (process.env.OAVP_DEBUG) {
@@ -11,7 +11,7 @@ import setupBrowserHub from "./services/browser-hub/index.mjs";
 import setupExpressServer from "./services/express-server/index.mjs";
 import setupFilewatchEventHandlers from "./services/filewatch-event-handlers/index.mjs";
 
-const sketch = new SketchClient({ url: config.sketchUrl });
+const sketch = new SketchClient({ url: () => config.sketchUrl, redact: redactSketchUrl });
 
 const main = () => {
   const server = setupExpressServer(sketch);

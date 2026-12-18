@@ -42,6 +42,12 @@ Constraint (unchanged): stay inside what the Processing (PDE) environment allows
   up, the websocket rejects cross-site pages, `save-sketch` is path-safe and `/api/package` is local-only with
   validated ids. Verified against the headless container (see `tools/webui/headless-checks/webui.mjs`) and with the
   real page in headless Chrome. `preset-builder-result` is now sent to the browsers (it used to go to the sketch).
+- **Sketch websocket token: done.** The websockets library can't check Origin or headers, so the secret is the
+  websocket path, `/commands/<token>` (`src/token.pde`, `tools/webui/services/sketch-token`). Source: env
+  `OAVP_SKETCH_TOKEN`, else `.oavp-token` in the repo root (created by `./oavp`, or by the sketch from the IDE).
+  A wrong or missing token gets a 404. The webui re-reads it on every reconnect and never logs it (Jetty's INFO log,
+  which printed the path, is turned down). A container that doesn't mount the repo (phase 6) must get
+  `OAVP_SKETCH_TOKEN` through `docker run -e`.
 
 ## Where we are today (before phase 1)
 

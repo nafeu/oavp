@@ -5,8 +5,6 @@ import { weaveTopics } from "topic-weaver";
 import fs from "fs";
 import WebSocket from "ws";
 
-import { config } from "./config.mjs";
-
 import {
   OAVP_OBJECT_PROPERTIES,
   OBJECT_NAME_AND_PROPERTIES_DELIMITER,
@@ -179,7 +177,7 @@ export const getAllEncodedParameters = options => {
 
 export const emitGeneratedSketchToServer = ({ ws, options = {} }) => {
   console.log(
-    `[ oavp-webui ] Emitting generated sketch to ${config.sketchUrl}`,
+    `[ oavp-webui ] Emitting generated sketch to the sketch`,
   );
 
   const allEncodedParameters = getAllEncodedParameters(options);
@@ -223,7 +221,7 @@ export const emitGeneratedSketchToServer = ({ ws, options = {} }) => {
 
 export const loadSketchDataObjectToServer = ({ ws, sketchDataObject }) => {
   console.log(
-    `[ oavp-webui ] Loading sketchDataObject to ${config.sketchUrl}`,
+    `[ oavp-webui ] Loading sketchDataObject to the sketch`,
   );
 
   const objects = sketchDataObject.objects.map(({ shape, name, properties }) => {
@@ -275,7 +273,7 @@ export const loadSketchDataObjectToServer = ({ ws, sketchDataObject }) => {
 
 export const reseedSketchOnServer = ({ ws, sketchDataObject }) => {
   console.log(
-    `[ oavp-webui ] Re-seeding sketchDataObject to ${config.sketchUrl}`,
+    `[ oavp-webui ] Re-seeding sketchDataObject in the sketch`,
   );
 
   const reseedObjects = sketchDataObject.generatorObject.map(({ oavpObject, params, id }) => {

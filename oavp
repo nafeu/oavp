@@ -9,6 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKETCH_DIR="$ROOT/src"
 SKETCH_FILE="$SKETCH_DIR/sketch.pde"
 SAMPLE_SKETCH="$ROOT/sample-sketch.txt"
+TOKEN_FILE="$ROOT/.oavp-token"
 WEBUI_DIR="$ROOT/tools/webui"
 REQUIRED_LIBRARIES=(Ani minim controlP5 video webSockets)
 
@@ -43,7 +44,7 @@ Headless options (needs Docker, e.g. `brew install colima docker && colima start
   --detach        Run in the background (container name: oavp-headless)
   --rebuild       Rebuild the image first
   stop            ./oavp headless stop   (stop a detached container)
-  The sketch's websocket is published on 127.0.0.1:6287 only, run `./oavp webui` to use it.
+  The sketch's websocket is published on 127.0.0.1:6287 only, behind a secret path (.oavp-token), run `./oavp webui` to use it.
 
 Webui options (the web app; it connects to the sketch, retrying until it is up):
   --port N        Port to serve on (default 3001, or OAVP_WEBUI_PORT)
@@ -92,6 +93,14 @@ ensure_sketch_file() {
   fi
 }
 
+# The sketch's websocket secret (see src/token.pde). The sketch, the webui and the headless container all read it.
+ensure_token() {
+  if [[ ! -s "$TOKEN_FILE" ]]; then
+    (umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$TOKEN_FILE"; echo >> "$TOKEN_FILE")
+    log "Created .oavp-token (the sketch websocket secret, keep it private)."
+  fi
+}
+
 ensure_webui_ready() {
   command -v node >/dev/null 2>&1 || fail "the webui needs node (see .node-version)."
   command -v npm  >/dev/null 2>&1 || fail "the webui needs npm."
@@ -132,6 +141,7 @@ cmd_run() {
 
   require_processing_java
   ensure_sketch_file
+  ensure_token
 
   local missing
   missing="$(missing_libraries)"
@@ -190,6 +200,7 @@ cmd_headless() {
   sketch_args+=("--size=$size")
 
   ensure_sketch_file
+  ensure_token
   local missing
   missing="$(missing_libraries)"
   [[ -z "$missing" ]] || fail "missing Processing libraries: $(echo $missing) (run ./oavp doctor)."
@@ -247,6 +258,7 @@ cmd_webui() {
   done
 
   ensure_webui_ready
+  ensure_token
 
   if [[ "${OAVP_DRY_RUN:-}" == "1" ]]; then
     echo "cd $WEBUI_DIR && node index.mjs (port ${OAVP_WEBUI_PORT:-3001}, host ${OAVP_WEBUI_HOST:-127.0.0.1}, sketch ${OAVP_SKETCH_URL:-ws://127.0.0.1:6287/commands})"

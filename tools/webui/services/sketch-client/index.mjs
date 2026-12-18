@@ -19,11 +19,13 @@ export default class SketchClient extends EventEmitter {
     pingIntervalMs = 1000,
     minReconnectMs = 500,
     maxReconnectMs = 5000,
+    redact = (value) => value,
     log = console.log,
   }) {
     super();
 
-    this.url = url;
+    this.getUrl = typeof url === "function" ? url : () => url; // evaluated per attempt (the token may appear later)
+    this.redact = redact;
     this.pingIntervalMs = pingIntervalMs;
     this.minReconnectMs = minReconnectMs;
     this.maxReconnectMs = maxReconnectMs;
@@ -80,14 +82,15 @@ export default class SketchClient extends EventEmitter {
       return;
     }
 
-    const socket = new WebSocket(this.url);
+    const url = this.getUrl();
+    const socket = new WebSocket(url);
 
     this.socket = socket;
 
     socket.on("open", () => {
       this.attempt = 0;
       this.loggedUnavailable = false;
-      this.log(`[ oavp-webui:sketch ] Connected to ${this.url}`);
+      this.log(`[ oavp-webui:sketch ] Connected to ${this.redact(url)}`);
 
       this.pingTimer = setInterval(() => this.send({ command: "ping" }), this.pingIntervalMs);
       this.emit("open");
@@ -105,7 +108,7 @@ export default class SketchClient extends EventEmitter {
       // Reconnect attempts fail every few seconds while the sketch is down, only say so once.
       if (!this.loggedUnavailable) {
         this.loggedUnavailable = true;
-        this.log(`[ oavp-webui:sketch ] Can't reach the sketch at ${this.url} (${error.code || error.message}), retrying...`);
+        this.log(`[ oavp-webui:sketch ] Can't reach the sketch at ${this.redact(url)} (${error.code || error.message}), retrying...`);
       }
     });
 

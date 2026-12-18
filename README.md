@@ -66,7 +66,8 @@ The webui is a node app (see `.node-version`) that serves the web app in `tools/
 - The first run installs its npm dependencies.
 - The browser only talks to the webui, over one websocket on the same origin (`/ws`). The webui passes commands on to the sketch and sends screenshots back.
 - The webui can start before the sketch and keeps retrying until it is up, and it reconnects if the sketch restarts. The page shows whether the sketch is connected (add `?options=all` to see the status lines).
-- It listens on `127.0.0.1` only. To expose it, set `OAVP_WEBUI_HOST` deliberately, and put authentication in front of it (the plan is a Cloudflare tunnel with Access, see `webui-plan.md`).
+- The sketch's websocket is only reachable at `/commands/<token>`, where the token is the contents of `.oavp-token` (created by `./oavp`, or by the sketch if you start it from the Processing IDE; git-ignored, keep it private). Web pages you visit can open websockets to `localhost`, and the sketch's websocket library can't check who connects, so the secret lives in the path. Set `OAVP_SKETCH_TOKEN` to override it.
+- The webui listens on `127.0.0.1` only. To expose it, set `OAVP_WEBUI_HOST` deliberately, and put authentication in front of it (the plan is a Cloudflare tunnel with Access, see `webui-plan.md`).
 - Packaging a sketch from the viewer (`/api/package`) only works for requests made directly on this machine, not through a proxy or tunnel.
 - The websocket only accepts pages from its own origin, so other websites can't drive your sketch through it. Set `OAVP_WEBUI_ALLOWED_ORIGINS` (comma separated) to allow another.
 

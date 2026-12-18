@@ -68,9 +68,9 @@ Software rendering speed on that machine, real scene (`10_sketch`), `--profile` 
 
 - The webui page was loaded in headless Chrome against the container (it connected, showed the sketch as
   connected and rendered the screenshot), but a person has not clicked through every control.
-- Other websites can still reach `ws://127.0.0.1:6287/commands` from your browser, because the sketch's websocket
-  checks no Origin. The webui's own `/ws` does check it. A token or a loopback-only proxy in front of the sketch
-  would close this.
+- The sketch websocket's secret path (`/commands/<token>`) was tested for 404 without or with a wrong token and a
+  working connection with the right one. The token is in `.oavp-token` in the mounted repo, so with a container
+  that doesn't mount the repo you need to pass `OAVP_SKETCH_TOKEN` as an environment variable instead.
 - That `docker stop` runs oavp's shutdown hook (the container exits within a second, but the hook's log lines
   never show up). Nothing needs flushing in the container today.
 - The `amd64` build path (`TARGETARCH=amd64`, for an x86 homelab box) is written but has never been built.
